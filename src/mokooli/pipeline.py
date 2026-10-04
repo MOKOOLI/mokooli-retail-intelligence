@@ -1,0 +1,108 @@
+"""End-to-end pipeline:  python -m mokooli.pipeline [--customers N] [--skip-generate]"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import time
+from dataclasses import replace
+
+import pandas as pd
+
+from . import analytics, anomaly, churn_model, data_generator, etl, forecasting, segmentation, viz
+from .config import Config
+from .features import churn_dataset
+
+log = logging.getLogger("mokooli")
+
+
+class Timer:
+    def __init__(self):
+        self.t = {}
+
+    def __call__(self, name):
+        self.name = name
+        return self
+
+    def __enter__(self):
+        self.s = time.perf_counter()
+        log.info("▶ %s", self.name)
+
+    def __exit__(self, *a):
+        self.t[self.name] = round(time.perf_counter() - self.s, 2)
+        log.info("✔ %s (%.1fs)", self.name, self.t[self.name])
+
+
+def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
+    cfg.ensure_dirs()
+    T = Timer()
+    if generate:
+        with T("1. generate synthetic data"):
+            data_generator.write_raw(cfg, data_generator.generate(cfg))
+    with T("2. ETL -> Parquet lake"):
+        etl_stats = etl.run(cfg)
+    con = etl.connect(cfg)
+    with T("3. SQL analytics"):
+        kp = analytics.run_all(con)
+    cutoff = (pd.Timestamp(cfg.end_date) - pd.Timedelta(days=cfg.churn_horizon_days - 1)).date().isoformat()
+    with T("4. feature engineering"):
+        feats = churn_dataset(con, cutoff, cfg.churn_horizon_days)
+    with T("5. churn model"):
+        ch = churn_model.train_evaluate(feats, cfg.seed, cfg.models_dir)
+    with T("6. segmentation"):
+        seg = segmentation.segment(feats, cfg.seed)
+    with T("7. forecasting"):
+        fc = forecasting.forecast(con, cfg.forecast_test_days, cfg.seed)
+    with T("8. anomaly detection"):
+        an = anomaly.detect(con, cfg.seed)
+
+    metrics = {
+        "etl": etl_stats,
+        "churn": {"cutoff": cutoff, "horizon_days": cfg.churn_horizon_days, "n_customers": ch["n_customers"],
+                  "base_churn_rate": ch["base_churn_rate"], "top_decile_lift": ch["top_decile_lift"],
+                  "metrics": ch["metrics"],
+                  "top_features": ch["importance"].head(8).round(4).to_dict()},
+        "segmentation": {"k": seg["k"], "silhouette": {str(k): round(v, 4) for k, v in seg["silhouette"].items()},
+                         "sizes": seg["profile"]["size"].to_dict()},
+        "forecast": fc["metrics"],
+        "anomaly": an["metrics"],
+        "kpis": {"total_revenue": round(float(kp["monthly_kpis"]["revenue"].sum()), 2),
+                 "total_orders": int(kp["monthly_kpis"]["orders"].sum()),
+                 "avg_order_value": round(float(kp["monthly_kpis"]["revenue"].sum()
+                                                / kp["monthly_kpis"]["orders"].sum()), 2)},
+    }
+    if figures:
+        with T("9. figures & dashboard"):
+            out = cfg.figures_dir
+            viz.monthly_revenue(kp["monthly_kpis"], out)
+            viz.cohort_heatmap(kp["cohort_matrix"], out)
+            viz.category_country(kp["category_revenue"], kp["country_revenue"], out)
+            viz.churn_curves(ch, out)
+            viz.churn_importance(ch["importance"], ch["metrics"]["gradient_boosting"]["confusion_matrix"], out)
+            viz.segments(seg, out)
+            viz.forecast_plot(fc, out)
+            viz.anomaly_plot(an, out)
+            viz.dashboard(kp["monthly_kpis"], kp["category_revenue"], seg, fc, metrics,
+                          cfg.reports_dir / "dashboard.html")
+            seg["profile"].round(2).to_csv(cfg.reports_dir / "segment_profiles.csv")
+            kp["monthly_kpis"].to_csv(cfg.reports_dir / "monthly_kpis.csv", index=False)
+    metrics["runtime_seconds"] = T.t
+    (cfg.reports_dir / "metrics.json").write_text(json.dumps(metrics, indent=2, default=str))
+    return metrics
+
+
+def main():
+    ap = argparse.ArgumentParser(description="MOKOOLI Retail Intelligence pipeline")
+    ap.add_argument("--customers", type=int, default=Config.n_customers)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--skip-generate", action="store_true", help="reuse existing raw CSVs")
+    ap.add_argument("--no-figures", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s", datefmt="%H:%M:%S")
+    cfg = replace(Config(), n_customers=a.customers, seed=a.seed)
+    m = run(cfg, generate=not a.skip_generate, figures=not a.no_figures)
+    print(json.dumps({k: m[k] for k in ("kpis", "forecast", "anomaly")}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

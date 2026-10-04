@@ -1,0 +1,18 @@
+# Project overview
+
+## The pitch
+
+MOKOOLI Retail Intelligence is a portfolio-grade analytics system for a synthetic e-commerce business. It is designed to demonstrate the full path from raw events to decisions: reliable ingestion, scalable analytical storage, business KPIs, supervised ML, unsupervised discovery, forecasting, anomaly detection, testing, and communication.
+
+## What a hiring manager can inspect in five minutes
+
+1. `README.md`: the problem, architecture, measured results and design decisions.
+2. `src/mokooli/pipeline.py`: readable orchestration rather than a notebook-only demo.
+3. `src/mokooli/etl.py` and `sql/kpis.sql`: SQL/data-engineering evidence.
+4. `src/mokooli/churn_model.py`: baseline, cross-validation, PR-AUC, calibration proxy, confusion matrix and feature importance.
+5. `reports/dashboard.html`: stakeholder-facing output.
+6. `.github/workflows/ci.yml` and `tests/`: engineering discipline.
+
+## Model caveats
+
+The dataset is synthetic and intentionally generated with learnable latent behavior. Metrics show pipeline quality and evaluation discipline, not a claim about real-world production performance. In a real deployment, the next required steps are backtesting across multiple time cutoffs, probability calibration, drift monitoring, cost-based thresholding, access controls and model governance.

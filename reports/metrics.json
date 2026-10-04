@@ -1,0 +1,120 @@
+{
+  "etl": {
+    "rows_customers": 120000,
+    "rows_orders": 1334125,
+    "rows_items": 3999130,
+    "data_quality": {
+      "duplicate_order_ids": 0,
+      "orphan_items": 0,
+      "orphan_orders": 0,
+      "negative_prices": 0,
+      "null_timestamps": 0
+    },
+    "raw_csv_mb": 184.9,
+    "lake_parquet_mb": 54.9,
+    "compression_ratio": 3.4
+  },
+  "churn": {
+    "cutoff": "2024-10-03",
+    "horizon_days": 90,
+    "n_customers": 71921,
+    "base_churn_rate": 0.3291,
+    "top_decile_lift": 2.7,
+    "metrics": {
+      "logistic_regression": {
+        "cv_roc_auc_mean": 0.8304,
+        "cv_roc_auc_std": 0.0033,
+        "test_roc_auc": 0.8307,
+        "test_pr_auc": 0.7305,
+        "test_f1": 0.6808,
+        "threshold": 0.5515,
+        "brier": 0.1636,
+        "confusion_matrix": [
+          [
+            10003,
+            2060
+          ],
+          [
+            1801,
+            4117
+          ]
+        ]
+      },
+      "gradient_boosting": {
+        "cv_roc_auc_mean": 0.8411,
+        "cv_roc_auc_std": 0.0021,
+        "test_roc_auc": 0.8409,
+        "test_pr_auc": 0.7558,
+        "test_f1": 0.6855,
+        "threshold": 0.3745,
+        "brier": 0.1442,
+        "confusion_matrix": [
+          [
+            10056,
+            2007
+          ],
+          [
+            1785,
+            4133
+          ]
+        ]
+      }
+    },
+    "top_features": {
+      "recency_days": 0.312,
+      "orders_per_month": 0.0238,
+      "tenure_days": 0.0037,
+      "frequency": 0.0016,
+      "monetary": 0.0004,
+      "std_order_value": 0.0002,
+      "orders_prev_90d": 0.0002,
+      "age": 0.0001
+    }
+  },
+  "segmentation": {
+    "k": 4,
+    "silhouette": {
+      "3": 0.2624,
+      "4": 0.2414,
+      "5": 0.242,
+      "6": 0.2318,
+      "7": 0.2235
+    },
+    "sizes": {
+      "Champions": 19302,
+      "Loyal": 17097,
+      "Promising": 23794,
+      "At Risk": 11728
+    }
+  },
+  "forecast": {
+    "horizon_days": 7,
+    "test_days": 90,
+    "model_mape": 0.101,
+    "model_mae": 130598.99,
+    "naive_mape": 0.1822,
+    "naive_mae": 207528.28,
+    "mae_improvement_pct": 37.1
+  },
+  "anomaly": {
+    "n_orders_scored": 1334125,
+    "n_injected": 1334,
+    "precision_at_k": 0.9138,
+    "pr_auc": 0.9486
+  },
+  "kpis": {
+    "total_revenue": 396022755.94,
+    "total_orders": 1332791,
+    "avg_order_value": 297.14
+  },
+  "runtime_seconds": {
+    "2. ETL -> Parquet lake": 3.33,
+    "3. SQL analytics": 0.31,
+    "4. feature engineering": 0.31,
+    "5. churn model": 9.76,
+    "6. segmentation": 14.12,
+    "7. forecasting": 1.18,
+    "8. anomaly detection": 22.44,
+    "9. figures & dashboard": 3.76
+  }
+}

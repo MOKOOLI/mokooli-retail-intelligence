@@ -1,0 +1,5 @@
+cluster,recency_days,frequency,monetary,avg_order_value,orders_per_month,size
+Champions,14.0,23.0,6757.82,292.06,1.75,19302
+Loyal,10.0,8.0,1833.12,244.28,0.98,17097
+Promising,80.0,6.0,1799.36,324.4,0.6,23794
+At Risk,60.0,2.0,266.09,125.82,0.43,11728

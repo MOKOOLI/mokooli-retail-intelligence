@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mokooli-retail-intelligence"
+version = "1.0.0"
+description = "Production-style big-data analytics and machine-learning portfolio pipeline"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "MOKOOLI"}]
+license = {text = "MIT"}
+dependencies = [
+  "numpy>=1.26", "pandas>=2.1", "duckdb>=1.0", "pyarrow>=15.0",
+  "scikit-learn>=1.4", "matplotlib>=3.8", "seaborn>=0.13", "plotly>=5.20", "joblib>=1.3"
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+mokooli-pipeline = "mokooli.pipeline:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120

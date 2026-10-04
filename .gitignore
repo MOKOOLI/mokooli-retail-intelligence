@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+models/*.joblib
+data/raw/
+data/lake/
+# Keep the small generated report bundle for portfolio preview; ignore regenerated large data.
