@@ -187,16 +187,20 @@ st.divider()
 st.subheader("Profitability · Inventory control")
 profit = metrics.get("profitability", {})
 inv = profit.get("inventory", {})
+costed_net_sales = float(filtered["costed_revenue"].fillna(0).sum()) if "costed_revenue" in filtered else 0.0
+cogs = float(filtered["cogs"].fillna(0).sum()) if "cogs" in filtered else 0.0
+gross_profit = float(filtered["gross_profit"].fillna(0).sum()) if "gross_profit" in filtered else 0.0
+cost_coverage_pct = 100 * costed_net_sales / revenue if revenue else 0.0
+margin = 100 * gross_profit / costed_net_sales if costed_net_sales else None
 p1, p2, p3, p4, p5 = st.columns(5)
-p1.metric("Costed net sales", money(profit.get("costed_net_sales", 0)),
-          help="Sales lines for which unit cost is available")
-p2.metric("Cost of goods sold", money(profit.get("cogs", 0)))
-p3.metric("Gross profit", money(profit.get("gross_profit", 0)))
-margin = profit.get("gross_margin_pct")
+p1.metric("Costed net sales", money(costed_net_sales),
+          help="Sales lines with known unit cost in the selected reporting period")
+p2.metric("Cost of goods sold", money(cogs))
+p3.metric("Gross profit", money(gross_profit))
 p4.metric("Gross margin", f"{margin:.1f}%" if margin is not None else "N/A")
-p5.metric("Cost coverage", f"{profit.get('cost_coverage_pct', 0):.1f}%")
+p5.metric("Cost coverage", f"{cost_coverage_pct:.1f}%")
 
-if profit.get("cost_coverage_pct", 0) < 95:
+if cost_coverage_pct < 95:
     st.warning("Product cost data is incomplete. Gross margin is calculated only on sales lines with known unit cost; do not treat it as the store-wide margin.")
 
 p1, p2, p3, p4 = st.columns(4)
