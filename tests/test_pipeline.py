@@ -71,6 +71,14 @@ class TestEndToEnd(unittest.TestCase):
     def test_anomaly_detector_finds_signal(self):
         self.assertGreater(self.metrics["anomaly"]["precision_at_k"], 0.5)
 
+    def test_retention_worklist_is_exported_from_holdout_only(self):
+        path = self.cfg.reports_dir / "retention_opportunities_holdout.csv"
+        self.assertTrue(path.is_file())
+        opportunities = pd.read_csv(path)
+        self.assertEqual(len(opportunities), self.metrics["retention"]["customers_ranked"])
+        self.assertEqual(self.metrics["retention"]["cohort"], "held-out evaluation customers only")
+        self.assertIn("revenue_at_risk_90d", opportunities.columns)
+
     def test_sql_queries_parse(self):
         self.assertIn("cohort_retention", load_queries())
 
