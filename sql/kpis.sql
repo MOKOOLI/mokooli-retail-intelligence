@@ -5,7 +5,7 @@ SELECT DATE_TRUNC('month', order_date) AS month,
        ROUND(SUM(order_value), 2)     AS revenue,
        ROUND(AVG(order_value), 2)     AS aov,
        ROUND(AVG(is_returned::INT)*100, 2) AS return_rate_pct
-FROM fact_orders WHERE NOT is_injected_anomaly
+FROM fact_orders WHERE NOT is_injected_anomaly AND NOT is_cancelled
 GROUP BY 1 ORDER BY 1;
 
 -- name: category_revenue
@@ -15,7 +15,7 @@ FROM fact_items GROUP BY 1 ORDER BY revenue DESC;
 -- name: country_revenue
 SELECT country, ROUND(SUM(order_value), 2) AS revenue, COUNT(DISTINCT customer_id) AS customers,
        ROUND(SUM(order_value) / COUNT(DISTINCT customer_id), 2) AS revenue_per_customer
-FROM fact_orders WHERE NOT is_injected_anomaly GROUP BY 1 ORDER BY revenue DESC;
+FROM fact_orders WHERE NOT is_injected_anomaly AND NOT is_cancelled GROUP BY 1 ORDER BY revenue DESC;
 
 -- name: channel_mix
 SELECT channel, COUNT(*) AS orders, ROUND(AVG(order_value), 2) AS aov
@@ -24,11 +24,11 @@ FROM fact_orders GROUP BY 1 ORDER BY orders DESC;
 -- name: cohort_retention
 WITH first AS (
     SELECT customer_id, DATE_TRUNC('month', MIN(order_date)) AS cohort FROM fact_orders
-    WHERE NOT is_injected_anomaly GROUP BY 1
+    WHERE NOT is_injected_anomaly AND NOT is_cancelled GROUP BY 1
 ), act AS (
     SELECT DISTINCT o.customer_id, f.cohort,
            DATE_DIFF('month', f.cohort, DATE_TRUNC('month', o.order_date)) AS period
-    FROM fact_orders o JOIN first f USING(customer_id) WHERE NOT o.is_injected_anomaly
+    FROM fact_orders o JOIN first f USING(customer_id) WHERE NOT o.is_injected_anomaly AND NOT o.is_cancelled
 )
 SELECT cohort, period, COUNT(*) AS customers FROM act GROUP BY 1, 2 ORDER BY 1, 2;
 
@@ -36,7 +36,7 @@ SELECT cohort, period, COUNT(*) AS customers FROM act GROUP BY 1, 2 ORDER BY 1, 
 WITH basket AS (
     SELECT DISTINCT order_id, category
     FROM fact_items
-    WHERE NOT is_injected_anomaly
+    WHERE NOT is_injected_anomaly AND NOT is_cancelled
 ), category_counts AS (
     SELECT category, COUNT(*) AS category_orders
     FROM basket
@@ -50,7 +50,7 @@ WITH basket AS (
 ), totals AS (
     SELECT COUNT(*) AS total_orders
     FROM fact_orders
-    WHERE NOT is_injected_anomaly
+    WHERE NOT is_injected_anomaly AND NOT is_cancelled
 )
 SELECT p.category_a, p.category_b, p.pair_orders,
        ca.category_orders AS category_a_orders,
