@@ -41,6 +41,7 @@ def churn_dataset(con, cutoff: str, horizon_days: int, active_window_days: int =
     ), future AS (
         SELECT DISTINCT customer_id FROM fact_orders
         WHERE order_date >= DATE '{cutoff}' AND order_date < DATE '{cutoff}' + INTERVAL {horizon_days} DAY
+          AND NOT is_injected_anomaly
     )
     SELECT f.*, c.country, c.age, c.acquisition_channel, c.newsletter::INT AS newsletter,
            (fu.customer_id IS NULL)::INT AS churned
