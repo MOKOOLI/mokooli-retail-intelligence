@@ -55,6 +55,7 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
         fc = forecasting.forecast(con, cfg.forecast_test_days, cfg.seed)
     with T("8. anomaly detection"):
         an = anomaly.detect(con, cfg.seed)
+    con.close()
     with T("9. retention prioritization (holdout analysis)"):
         holdout_with_segments = ch["holdout"].merge(
             seg["assignments"][["customer_id", "segment"]],
