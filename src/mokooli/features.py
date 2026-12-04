@@ -43,7 +43,10 @@ def churn_dataset(con, cutoff: str, horizon_days: int, active_window_days: int =
         WHERE order_date >= DATE '{cutoff}' AND order_date < DATE '{cutoff}' + INTERVAL {horizon_days} DAY
           AND NOT is_injected_anomaly AND NOT is_cancelled AND NOT is_returned
     )
-    SELECT f.*, c.country, c.age, c.acquisition_channel, c.newsletter::INT AS newsletter,
+    SELECT f.*, COALESCE(c.country, 'Unknown') AS country,
+           COALESCE(c.age, (SELECT MEDIAN(age) FROM customers), 0) AS age,
+           COALESCE(c.acquisition_channel, 'unknown') AS acquisition_channel,
+           COALESCE(c.newsletter, FALSE)::INT AS newsletter,
            (fu.customer_id IS NULL)::INT AS churned
     FROM feats f JOIN customers c USING(customer_id)
     LEFT JOIN future fu USING(customer_id)
