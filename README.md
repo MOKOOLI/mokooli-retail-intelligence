@@ -89,7 +89,7 @@ After a successful pipeline run, launch the report-backed interactive dashboard:
 streamlit run src/mokooli/dashboard_app.py
 ```
 
-It provides reporting-period filters, revenue and channel views, category and country performance, customer segments, a holdout-only retention worklist, forecast evaluation, anomaly holdout scores, and data-quality/model details. It reads exported report artifacts and does not silently retrain models when opened. Run the pipeline again to refresh the report bundle.
+It provides reporting-period filters, revenue and channel views, category and country performance, cohort-retention heatmaps, category basket affinity for cross-sell hypotheses, customer segments, a holdout-only retention worklist, forecast evaluation, anomaly holdout scores, and data-quality/model details. It reads exported report artifacts and does not silently retrain models when opened. Run the pipeline again to refresh the report bundle.
 
 ## Quickstart
 
