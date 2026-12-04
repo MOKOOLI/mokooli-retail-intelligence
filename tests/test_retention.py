@@ -7,7 +7,7 @@ from mokooli.retention import build_opportunities
 def _customers():
     return pd.DataFrame({
         "customer_id": [101, 102, 103, 104],
-        "avg_order_value": [100.0, 50.0, 200.0, 25.0],
+        "avg_order_value": [300.0, 50.0, 200.0, 25.0],
         "orders_per_month": [2.0, 4.0, 1.0, 1.0],
         "churn_probability": [0.9, 0.5, 0.2, 0.1],
     })
