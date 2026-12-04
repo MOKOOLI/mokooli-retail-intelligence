@@ -25,6 +25,8 @@ def _read_header(path: Path) -> set[str]:
         except StopIteration as exc:
             raise ValueError(f"{path.name} is empty; a header row is required") from exc
     normalized = [column.strip() for column in header]
+    if normalized != header:
+        raise ValueError(f"{path.name} contains column names with surrounding whitespace")
     if not normalized or any(not column for column in normalized):
         raise ValueError(f"{path.name} contains an empty column name")
     if len(normalized) != len(set(normalized)):
