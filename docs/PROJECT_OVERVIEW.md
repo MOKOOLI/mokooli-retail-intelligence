@@ -20,7 +20,7 @@ The dataset is synthetic and intentionally generated with learnable latent behav
 
 ## Decision-support layer
 
-The churn model's untouched test partition is passed to `mokooli.retention`. The module combines predicted churn probability with a transparent revenue run-rate proxy (average order value × monthly order frequency × horizon) and ranks customers by score-weighted revenue exposure. The model score is not yet probability-calibrated, so this is a prioritization proxy rather than calibrated expected loss. The exported `reports/retention_opportunities_holdout.csv` is a backtest/portfolio artifact, not a live CRM audience.
+The churn model's untouched test partition is passed to `mokooli.retention`. The module combines uncalibrated churn-model score with a transparent revenue run-rate proxy (average order value × monthly order frequency × horizon) and ranks customers by score-weighted revenue exposure. The model score is not yet probability-calibrated, so this is a prioritization proxy rather than calibrated expected loss. The exported `reports/retention_opportunities_holdout.csv` is a backtest/portfolio artifact, not a live CRM audience.
 
 The current synthetic schema does not include product cost, gross margin, contact cost, or experimentally measured campaign uplift. Therefore the project does not manufacture profit, ROI, or incremental-retention claims. Those become configurable only when real business inputs are available.
 
