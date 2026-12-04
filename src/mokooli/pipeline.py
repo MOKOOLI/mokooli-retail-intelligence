@@ -74,8 +74,8 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
             "cohort": "held-out evaluation customers only",
             "horizon_days": cfg.churn_horizon_days,
             "customers_ranked": int(len(retention_candidates)),
-            "estimated_revenue_at_risk": round(
-                float(retention_candidates[f"revenue_at_risk_{cfg.churn_horizon_days}d"].sum()), 2
+            "score_weighted_revenue_exposure": round(
+                float(retention_candidates[f"score_weighted_revenue_{cfg.churn_horizon_days}d"].sum()), 2
             ),
             "interpretation": (
                 "Revenue run-rate proxy multiplied by predicted churn risk; "
