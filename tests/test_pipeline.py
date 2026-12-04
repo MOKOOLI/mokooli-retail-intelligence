@@ -49,6 +49,8 @@ class TestEndToEnd(unittest.TestCase):
 
     def test_data_quality_clean(self):
         self.assertTrue(all(v == 0 for v in self.metrics["etl"]["data_quality"].values()))
+        self.assertEqual(self.metrics["data_source"]["source"], "synthetic_benchmark")
+        self.assertTrue((self.cfg.reports_dir / "source_manifest.json").is_file())
 
     def test_parquet_partitioned(self):
         self.assertTrue(any((self.cfg.lake_dir / "fact_orders").glob("year=*/month=*/*.parquet")))
