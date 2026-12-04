@@ -17,7 +17,7 @@ MOKOOLI answers it with a reproducible Python pipeline that generates **120,000 
 | Churn prediction | Logistic regression baseline vs histogram gradient boosting | **ROC-AUC 0.841**, PR-AUC 0.753, top-decile lift 2.7x |
 | Segmentation | Log-RFM + StandardScaler + K-Means + silhouette selection | 4 actionable segments |
 | Revenue forecast | 7-day lead, detrended lag features + gradient boosting | **MAPE 10.1%**, 37.1% MAE improvement vs seasonal naive |
-| Anomaly detection | Isolation Forest on transaction behavior | **91.4% precision@k**, PR-AUC 0.949 |\n| Retention prioritization | Holdout churn probability × revenue run-rate proxy | Ranked revenue-at-risk worklist |
+| Anomaly detection | Isolation Forest on transaction behavior | **91.4% precision@k**, PR-AUC 0.949 |\n| Retention prioritization | Holdout churn-model score × revenue run-rate proxy | Ranked score-weighted revenue exposure worklist |
 | Data engineering | DuckDB SQL, Parquet partitioning, ZSTD compression | **184.9 MB CSV → 55.0 MB Parquet (3.4x)** |
 
 ![MOKOOLI analytics board](reports/figures/01_monthly_revenue.png)
@@ -29,7 +29,7 @@ MOKOOLI answers it with a reproducible Python pipeline that generates **120,000 
 - **Imperfect data is intentional:** injected suspicious transactions make anomaly detection measurable instead of a decorative chart.
 - **Data-quality gates:** duplicate IDs, orphan facts, invalid prices/quantities, invalid discounts and null timestamps fail the ETL. ETL output is staged and only swapped into place after all gates and Parquet writes succeed; a failed run preserves the last good lake.
 - **Reproducible:** deterministic seed, one-command run, small CI test suite, machine-readable `reports/metrics.json`.
-- **Communicable:** SQL KPIs, PNG figures, segment profiles, a holdout-only retention opportunity CSV and a standalone Plotly dashboard are exported.\n- **Decision support:** customers in the untouched churn holdout are ranked by estimated revenue exposed to churn, not probability alone. The worklist is explicitly an offline evaluation artifact.
+- **Communicable:** SQL KPIs, PNG figures, segment profiles, a holdout-only retention opportunity CSV and a standalone Plotly dashboard are exported.\n- **Decision support:** customers in the untouched churn holdout are ranked by score-weighted revenue exposure, not probability alone. The worklist is explicitly an offline evaluation artifact.
 
 ## Architecture
 
@@ -112,7 +112,7 @@ src/mokooli/
 ├── churn_model.py      # baseline, boosted model, metrics, importances
 ├── segmentation.py     # RFM + K-Means + silhouette selection
 ├── forecasting.py      # leakage-safe revenue forecast
-├── anomaly.py          # Isolation Forest + precision@k\n├── retention.py        # revenue-at-risk prioritization (holdout only)
+├── anomaly.py          # Isolation Forest + precision@k\n├── retention.py        # score-weighted retention prioritization (holdout only)
 ├── viz.py              # static figures + interactive dashboard
 └── pipeline.py         # orchestration and CLI
 sql/kpis.sql            # transparent analytical SQL
