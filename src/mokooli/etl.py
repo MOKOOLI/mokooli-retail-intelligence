@@ -14,6 +14,7 @@ from pathlib import Path
 import duckdb
 
 from .config import Config
+from .data_contracts import validate_raw_headers
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +32,7 @@ def _required_raw_files(raw: Path) -> list[Path]:
         missing.append("order_items_part*.csv")
     if missing:
         raise FileNotFoundError(f"Raw data is incomplete in {raw}: missing {', '.join(missing)}")
+    validate_raw_headers(raw, item_parts)
     return required + item_parts
 
 
@@ -95,6 +97,10 @@ def run(cfg: Config) -> dict:
         con.execute(f"CREATE TABLE customers AS SELECT * FROM read_csv_auto({_sql_path(raw / 'customers.csv')})")
         con.execute(f"CREATE TABLE products AS SELECT * FROM read_csv_auto({_sql_path(raw / 'products.csv')})")
         con.execute(f"CREATE TABLE orders AS SELECT * FROM read_csv_auto({_sql_path(raw / 'orders.csv')})")
+        order_columns = {row[1] for row in con.execute("PRAGMA table_info('orders')").fetchall()}
+        if "is_injected_anomaly" not in order_columns:
+            # External retailer exports have no synthetic benchmark label.
+            con.execute("ALTER TABLE orders ADD COLUMN is_injected_anomaly BOOLEAN DEFAULT FALSE")
         con.execute(
             f"CREATE TABLE items AS SELECT * FROM read_csv_auto({_sql_path(raw / 'order_items_part*.csv')})"
         )
