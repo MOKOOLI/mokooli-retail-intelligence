@@ -1,0 +1,254 @@
+"""Interactive executive dashboard for MOKOOLI Retail Intelligence.
+
+Run with: streamlit run src/mokooli/dashboard_app.py
+The app reads generated report artifacts and never triggers model training itself.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parents[2]
+REPORTS = ROOT / "reports"
+
+st.set_page_config(
+    page_title="MOKOOLI | Retail Intelligence",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown(
+    """
+    <style>
+      .block-container {padding-top: 1.7rem; padding-bottom: 2rem;}
+      [data-testid="stMetric"] {
+        background: linear-gradient(145deg, rgba(24,39,61,.82), rgba(14,24,39,.72));
+        border: 1px solid rgba(95,170,205,.18);
+        padding: 16px 18px; border-radius: 14px;
+      }
+      [data-testid="stMetricLabel"] {color: #9db4c9;}
+      h1, h2, h3 {letter-spacing: -.025em;}
+      .subtle {color: #91a6bb; font-size: .92rem;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+@st.cache_data(ttl=60)
+def load_csv(name: str) -> pd.DataFrame:
+    path = REPORTS / name
+    if not path.is_file():
+        return pd.DataFrame()
+    return pd.read_csv(path)
+
+
+@st.cache_data(ttl=60)
+def load_metrics() -> dict:
+    path = REPORTS / "metrics.json"
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def money(value: float) -> str:
+    return f"€{value:,.0f}"
+
+
+metrics = load_metrics()
+monthly = load_csv("monthly_kpis.csv")
+categories = load_csv("category_revenue.csv")
+countries = load_csv("country_revenue.csv")
+channels = load_csv("channel_mix.csv")
+segments = load_csv("segment_profiles.csv")
+retention = load_csv("retention_opportunities_holdout.csv")
+churn = load_csv("churn_holdout_scores.csv")
+forecast = load_csv("forecast_holdout.csv")
+anomalies = load_csv("anomaly_holdout_scores.csv")
+
+st.title("MOKOOLI Retail Intelligence")
+st.markdown(
+    '<p class="subtle">Executive performance · Customer intelligence · Revenue planning · Risk signals</p>',
+    unsafe_allow_html=True,
+)
+
+if not metrics or monthly.empty:
+    st.warning(
+        "No completed analytics run was found. Generate the data lake and reports first with "
+        "`python -m mokooli.pipeline --customers 10000`, then refresh this page."
+    )
+    st.stop()
+
+st.sidebar.title("Control center")
+st.sidebar.caption("Report-backed analytics workspace")
+st.sidebar.success("Latest report bundle loaded")
+st.sidebar.caption(f"Pipeline runtime: {sum(metrics.get('runtime_seconds', {}).values()):,.1f}s")
+st.sidebar.caption("Dataset: reproducible synthetic retail data")
+
+if "month" in monthly:
+    monthly["month"] = pd.to_datetime(monthly["month"])
+    min_date = monthly["month"].min().date()
+    max_date = monthly["month"].max().date()
+    date_range = st.sidebar.date_input(
+        "Reporting period", value=(min_date, max_date), min_value=min_date, max_value=max_date
+    )
+    if isinstance(date_range, tuple) and len(date_range) == 2:
+        start, end = pd.Timestamp(date_range[0]), pd.Timestamp(date_range[1])
+        filtered = monthly[monthly["month"].between(start, end)]
+    else:
+        filtered = monthly.copy()
+else:
+    filtered = monthly.copy()
+
+revenue = float(filtered["revenue"].sum()) if not filtered.empty else 0.0
+orders = int(filtered["orders"].sum()) if not filtered.empty else 0
+active_customers = int(filtered["active_customers"].sum()) if not filtered.empty else 0
+aov = revenue / orders if orders else 0.0
+churn_metrics = metrics.get("churn", {}).get("metrics", {}).get("gradient_boosting", {})
+forecast_metrics = metrics.get("forecast", {})
+anomaly_metrics = metrics.get("anomaly", {})
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Revenue", money(revenue), help="Sum of completed order revenue in the selected months")
+m2.metric("Orders", f"{orders:,}")
+m3.metric("Average order value", money(aov))
+m4.metric("Active customer-months", f"{active_customers:,}")
+
+st.caption(
+    "Active customer-months is the sum of monthly active customers, not a deduplicated unique-customer count."
+)
+
+left, right = st.columns([1.65, 1])
+with left:
+    st.subheader("Revenue performance")
+    if not filtered.empty:
+        fig = px.area(
+            filtered, x="month", y="revenue", markers=True,
+            labels={"month": "Month", "revenue": "Revenue (€)"},
+        )
+        fig.update_traces(line_color="#25b8c6", fillcolor="rgba(37,184,198,.15)")
+        fig.update_layout(height=340, margin=dict(l=8, r=8, t=20, b=8), template="plotly_dark")
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("No revenue rows in this reporting period.")
+
+with right:
+    st.subheader("Channel mix")
+    if not channels.empty:
+        fig = px.pie(channels, names="channel", values="orders", hole=.62)
+        fig.update_layout(height=340, margin=dict(l=8, r=8, t=20, b=8), template="plotly_dark")
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("Channel mix is not available.")
+
+st.divider()
+st.subheader("Product and market performance")
+c1, c2 = st.columns(2)
+with c1:
+    st.markdown("**Revenue by category**")
+    if not categories.empty:
+        fig = px.bar(
+            categories.head(12).sort_values("revenue"),
+            x="revenue", y="category", orientation="h",
+            labels={"revenue": "Revenue (€)", "category": "Category"},
+        )
+        fig.update_traces(marker_color="#6d7df2")
+        fig.update_layout(height=380, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+        st.plotly_chart(fig, use_container_width=True)
+with c2:
+    st.markdown("**Revenue per customer by country**")
+    if not countries.empty:
+        fig = px.bar(
+            countries.head(12).sort_values("revenue_per_customer"),
+            x="revenue_per_customer", y="country", orientation="h",
+            labels={"revenue_per_customer": "Revenue per customer (€)", "country": "Country"},
+        )
+        fig.update_traces(marker_color="#21a68a")
+        fig.update_layout(height=380, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+        st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+st.subheader("Customer intelligence")
+c1, c2, c3 = st.columns(3)
+c1.metric("Churn ROC-AUC", f"{churn_metrics.get('test_roc_auc', 0):.3f}")
+c2.metric("Top-decile lift", f"{metrics.get('churn', {}).get('top_decile_lift', 0):.2f}×")
+c3.metric("Customers scored", f"{metrics.get('churn', {}).get('n_customers', 0):,}")
+
+s1, s2 = st.columns([1, 1.4])
+with s1:
+    st.markdown("**Customer segment profile**")
+    if not segments.empty:
+        seg_col = segments.columns[0]
+        size_col = "size"
+        if size_col in segments:
+            fig = px.pie(segments, names=seg_col, values=size_col, hole=.55)
+            fig.update_layout(height=330, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+            st.plotly_chart(fig, use_container_width=True)
+with s2:
+    st.markdown("**Retention opportunity worklist**")
+    if not retention.empty:
+        cols = [
+            col for col in ["priority_rank", "customer_id", "risk_band", "value_band",
+                            "churn_score", "score_weighted_revenue_90d", "recommended_action"]
+            if col in retention.columns
+        ]
+        st.dataframe(retention[cols].head(15), use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download retention worklist",
+            retention.to_csv(index=False).encode("utf-8"),
+            "retention_opportunities_holdout.csv",
+            "text/csv",
+        )
+    else:
+        st.info("Retention worklist is not available.")
+
+st.divider()
+st.subheader("Revenue planning and risk signals")
+f1, f2 = st.columns(2)
+with f1:
+    st.markdown("**7-day lead revenue forecast · chronological holdout**")
+    if not forecast.empty:
+        forecast["date"] = pd.to_datetime(forecast["date"])
+        fig = go.Figure()
+        fig.add_scatter(x=forecast["date"], y=forecast["actual_revenue"], name="Actual", line=dict(color="#d4dce8"))
+        fig.add_scatter(x=forecast["date"], y=forecast["forecast_revenue"], name="Model forecast", line=dict(color="#26b7c5"))
+        fig.add_scatter(x=forecast["date"], y=forecast["seasonal_naive_revenue"], name="Seasonal naive", line=dict(dash="dot"))
+        fig.update_layout(height=340, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+        st.plotly_chart(fig, use_container_width=True)
+        st.caption(
+            f"Model MAPE: {forecast_metrics.get('model_mape', 0):.1%} · "
+            f"Seasonal naive MAPE: {forecast_metrics.get('naive_mape', 0):.1%}"
+        )
+with f2:
+    st.markdown("**Suspicious-order scoring · unseen time window**")
+    if not anomalies.empty and "anomaly_score" in anomalies:
+        fig = px.histogram(anomalies, x="anomaly_score", color="label", nbins=45,
+                           labels={"label": "Injected anomaly label", "anomaly_score": "Anomaly score"})
+        fig.update_layout(height=340, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+        st.plotly_chart(fig, use_container_width=True)
+        precision = anomaly_metrics.get("precision_at_k")
+        st.caption(
+            f"Orders scored: {anomaly_metrics.get('n_orders_scored', 0):,} · "
+            + (f"Precision@k: {precision:.1%}" if precision is not None else "No injected anomalies in holdout")
+        )
+
+with st.expander("Model evaluation and data-quality details"):
+    st.json({
+        "data_quality": metrics.get("etl", {}).get("data_quality", {}),
+        "churn": churn_metrics,
+        "forecast": forecast_metrics,
+        "anomaly": anomaly_metrics,
+        "retention_interpretation": metrics.get("retention", {}).get("interpretation"),
+    })
+
+st.caption(
+    "Research and business decision-support prototype. Synthetic data only; model scores are not "
+    "guaranteed probabilities, fraud findings, or causal campaign-uplift estimates."
+)
