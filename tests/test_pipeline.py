@@ -68,8 +68,26 @@ class TestEndToEnd(unittest.TestCase):
         f = forecasting.make_features(s)
         self.assertTrue((f["y"] - f["lag_7"] == 7).all())
 
-    def test_anomaly_detector_finds_signal(self):
-        self.assertGreater(self.metrics["anomaly"]["precision_at_k"], 0.5)
+    def test_anomaly_detector_finds_signal_on_unseen_period(self):
+        anomaly = self.metrics["anomaly"]
+        self.assertGreater(anomaly["precision_at_k"], 0.5)
+        self.assertEqual(
+            anomaly["evaluation"],
+            "chronological holdout; labels used for evaluation only",
+        )
+        self.assertLess(anomaly["train_end"], anomaly["test_start"])
+        self.assertEqual(
+            anomaly["n_orders_train"] + anomaly["n_orders_scored"],
+            self.metrics["etl"]["rows_orders"],
+        )
+
+    def test_churn_threshold_is_selected_without_holdout_labels(self):
+        model = self.metrics["churn"]["metrics"]["gradient_boosting"]
+        self.assertEqual(
+            model["threshold_selection"],
+            "training-only out-of-fold predictions",
+        )
+        self.assertGreaterEqual(model["threshold_oof_f1"], 0.0)
 
     def test_retention_worklist_is_exported_from_holdout_only(self):
         path = self.cfg.reports_dir / "retention_opportunities_holdout.csv"
