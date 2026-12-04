@@ -9,7 +9,7 @@ def _customers():
         "customer_id": [101, 102, 103, 104],
         "avg_order_value": [300.0, 50.0, 200.0, 25.0],
         "orders_per_month": [2.0, 4.0, 1.0, 1.0],
-        "churn_probability": [0.9, 0.5, 0.2, 0.1],
+        "churn_score": [0.9, 0.5, 0.2, 0.1],
     })
 
 
@@ -20,13 +20,13 @@ def test_prioritizes_revenue_at_risk_not_probability_alone():
     assert result.iloc[0]["value_band"] == "High"
     assert result.iloc[0]["recommended_action"] == "Personal retention review"
     assert result["priority_rank"].tolist() == [1, 2, 3, 4]
-    assert "revenue_at_risk_90d" in result.columns
+    assert "score_weighted_revenue_90d" in result.columns
 
 
 def test_horizon_is_reflected_in_output_column_names():
     result = build_opportunities(_customers(), horizon_days=60)
     assert "expected_revenue_60d" in result.columns
-    assert "revenue_at_risk_60d" in result.columns
+    assert "score_weighted_revenue_60d" in result.columns
 
 
 def test_rejects_probability_outside_unit_interval():
