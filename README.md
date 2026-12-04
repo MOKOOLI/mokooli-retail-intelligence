@@ -35,7 +35,7 @@ All model metrics are recomputed by the pipeline and written to `reports/metrics
 - **Data-quality gates:** duplicate IDs, orphan facts, invalid prices/quantities, invalid discounts and null timestamps fail the ETL. ETL output is staged and only swapped into place after all gates and Parquet writes succeed; failed runs preserve the last good lake, and a subsequent run can recover a backup left by an interrupted directory swap.
 - **Reproducible:** deterministic seed, one-command run, small CI test suite, machine-readable `reports/metrics.json`.
 - **Communicable:** SQL KPIs, PNG figures, segment profiles, a holdout-only retention opportunity CSV and a standalone Plotly dashboard are exported.
-- **Decision support:** customers in the untouched churn holdout are ranked by score-weighted revenue exposure, not probability alone. The worklist is explicitly an offline evaluation artifact.
+- **Decision support:** customers in the untouched churn holdout are ranked by score-weighted revenue exposure, not probability alone. The worklist is explicitly an offline evaluation artifact and now includes segment-aware lifecycle playbooks.
 
 ## Architecture
 
@@ -144,7 +144,7 @@ The dataset is **synthetic**. No real customer names, emails, addresses or payme
 
 ## Technology choices
 
-Python, NumPy, pandas, DuckDB, Apache Parquet, scikit-learn, matplotlib, seaborn, Plotly, joblib, unittest/GitHub Actions.
+Python, NumPy, pandas, DuckDB, Apache Parquet, scikit-learn, matplotlib, seaborn, Plotly, Streamlit, joblib, pytest and GitHub Actions.
 
 ## Next steps
 
