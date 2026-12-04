@@ -54,7 +54,7 @@ WITH basket AS (
 ), totals AS (
     SELECT COUNT(*) AS total_orders
     FROM fact_orders
-    WHERE NOT is_injected_anomaly AND NOT is_cancelled
+    WHERE NOT is_injected_anomaly AND NOT is_cancelled AND NOT is_returned
 )
 SELECT p.category_a, p.category_b, p.pair_orders,
        ca.category_orders AS category_a_orders,
