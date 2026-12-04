@@ -10,7 +10,7 @@ GROUP BY 1 ORDER BY 1;
 
 -- name: category_revenue
 SELECT category, ROUND(SUM(line_total), 2) AS revenue, SUM(quantity) AS units
-FROM fact_items GROUP BY 1 ORDER BY revenue DESC;
+FROM fact_items WHERE NOT is_injected_anomaly AND NOT is_cancelled GROUP BY 1 ORDER BY revenue DESC;
 
 -- name: country_revenue
 SELECT country, ROUND(SUM(order_value), 2) AS revenue, COUNT(DISTINCT customer_id) AS customers,
@@ -19,7 +19,7 @@ FROM fact_orders WHERE NOT is_injected_anomaly AND NOT is_cancelled GROUP BY 1 O
 
 -- name: channel_mix
 SELECT channel, COUNT(*) AS orders, ROUND(AVG(order_value), 2) AS aov
-FROM fact_orders GROUP BY 1 ORDER BY orders DESC;
+FROM fact_orders WHERE NOT is_injected_anomaly AND NOT is_cancelled GROUP BY 1 ORDER BY orders DESC;
 
 -- name: cohort_retention
 WITH first AS (
