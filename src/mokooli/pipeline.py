@@ -41,6 +41,15 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
             data_generator.write_raw(cfg, data_generator.generate(cfg))
     with T("2. ETL -> Parquet lake"):
         etl_stats = etl.run(cfg)
+    source_manifest_path = cfg.raw_dir / "source_manifest.json"
+    if source_manifest_path.is_file():
+        source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+    else:
+        source_manifest = {
+            "source": "synthetic_benchmark" if generate else "canonical_csv_import",
+            "currency": "EUR",
+            "provenance_note": "No external source manifest was supplied.",
+        }
     con = etl.connect(cfg)
     with T("3. SQL analytics"):
         kp = analytics.run_all(con)
@@ -68,6 +77,7 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
         )
 
     metrics = {
+        "data_source": source_manifest,
         "etl": etl_stats,
         "churn": {"cutoff": cutoff, "horizon_days": cfg.churn_horizon_days, "n_customers": ch["n_customers"],
                   "base_churn_rate": ch["base_churn_rate"], "top_decile_lift": ch["top_decile_lift"],
@@ -170,6 +180,9 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
         cfg.reports_dir / "retention_opportunities_holdout.csv", index=False
     )
     metrics["runtime_seconds"] = T.t
+    (cfg.reports_dir / "source_manifest.json").write_text(
+        json.dumps(source_manifest, indent=2, default=str), encoding="utf-8"
+    )
     (cfg.reports_dir / "metrics.json").write_text(json.dumps(metrics, indent=2, default=str))
     return metrics
 
