@@ -158,7 +158,7 @@ st.divider()
 st.subheader("Product and market performance")
 c1, c2 = st.columns(2)
 with c1:
-    st.markdown("**Revenue by category**")
+    st.markdown("**Net sales by category**")
     if not categories.empty:
         fig = px.bar(
             categories.head(12).sort_values("revenue"),
@@ -169,7 +169,7 @@ with c1:
         fig.update_layout(height=380, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
         st.plotly_chart(fig, use_container_width=True)
 with c2:
-    st.markdown("**Revenue per customer by country**")
+    st.markdown("**Net sales per customer by country**")
     if not countries.empty:
         fig = px.bar(
             countries.head(12).sort_values("revenue_per_customer"),
@@ -265,7 +265,7 @@ with s2:
         st.info("Retention worklist is not available.")
 
 st.divider()
-st.subheader("Revenue planning and risk signals")
+st.subheader("Sales planning and risk signals")
 f1, f2 = st.columns(2)
 with f1:
     st.markdown("**7-day lead revenue forecast · chronological holdout**")
