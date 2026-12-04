@@ -68,6 +68,9 @@ categories = load_csv("category_revenue.csv")
 countries = load_csv("country_revenue.csv")
 channels = load_csv("channel_mix.csv")
 affinity = load_csv("category_affinity.csv")
+profitability = load_csv("category_profitability.csv")
+inventory_health = load_csv("inventory_health.csv")
+reorder_recommendations = load_csv("reorder_recommendations.csv")
 cohorts = load_csv("cohort_retention_matrix.csv")
 segments = load_csv("segment_profiles.csv")
 retention = load_csv("retention_opportunities_holdout.csv")
@@ -179,6 +182,57 @@ with c2:
         fig.update_traces(marker_color="#21a68a")
         fig.update_layout(height=380, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
         st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+st.subheader("Profitability · Inventory control")
+profit = metrics.get("profitability", {})
+inv = profit.get("inventory", {})
+p1, p2, p3, p4, p5 = st.columns(5)
+p1.metric("Costed net sales", money(profit.get("costed_net_sales", 0)),
+          help="Sales lines for which unit cost is available")
+p2.metric("Cost of goods sold", money(profit.get("cogs", 0)))
+p3.metric("Gross profit", money(profit.get("gross_profit", 0)))
+margin = profit.get("gross_margin_pct")
+p4.metric("Gross margin", f"{margin:.1f}%" if margin is not None else "N/A")
+p5.metric("Cost coverage", f"{profit.get('cost_coverage_pct', 0):.1f}%")
+
+if profit.get("cost_coverage_pct", 0) < 95:
+    st.warning("Product cost data is incomplete. Gross margin is calculated only on sales lines with known unit cost; do not treat it as the store-wide margin.")
+
+p1, p2, p3, p4 = st.columns(4)
+p1.metric("SKUs tracked", f"{inv.get('tracked_skus', 0):,} / {inv.get('total_skus', 0):,}")
+p2.metric("Out of stock", f"{inv.get('out_of_stock_skus', 0):,}")
+p3.metric("Below reorder point", f"{inv.get('low_stock_skus', 0):,}")
+p4.metric("Inventory data coverage", f"{inv.get('inventory_data_coverage_pct', 0):.1f}%")
+
+if not profitability.empty:
+    pc1, pc2 = st.columns([1.25, 1])
+    with pc1:
+        st.markdown("**Gross profit by category**")
+        plot_data = profitability.dropna(subset=["gross_profit"]).head(12).sort_values("gross_profit")
+        if not plot_data.empty:
+            fig = px.bar(plot_data, x="gross_profit", y="category", orientation="h",
+                         labels={"gross_profit": "Gross profit (€)", "category": "Category"})
+            fig.update_layout(height=370, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+            st.plotly_chart(fig, use_container_width=True)
+    with pc2:
+        st.markdown("**Category margin and cost coverage**")
+        st.dataframe(
+            profitability[["category", "costed_net_sales", "gross_profit", "gross_margin_pct",
+                           "costed_lines", "total_lines"]].head(15),
+            use_container_width=True, hide_index=True,
+        )
+else:
+    st.info("Product unit cost has not been supplied. Import unit_cost to enable gross-margin analytics.")
+
+if not reorder_recommendations.empty:
+    st.markdown("**Replenishment worklist**")
+    st.dataframe(reorder_recommendations.head(30), use_container_width=True, hide_index=True)
+    st.caption("Suggested quantity is a transparent starter policy (two reorder-point quantities minus current stock), not a demand forecast or purchase order.")
+elif inv.get("inventory_data_coverage_pct", 0) == 0:
+    st.info("Stock-on-hand and reorder-point data are not available. Import both fields to enable replenishment recommendations.")
+else:
+    st.success("No tracked SKUs are currently at or below their reorder point.")
 
 st.divider()
 st.subheader("Customer lifecycle · Cohort retention")
