@@ -18,7 +18,7 @@ MOKOOLI answers it with a reproducible Python pipeline that generates **120,000 
 | Segmentation | Log-RFM, standardized K-Means, silhouette comparison | Customer segment assignments and profiles |
 | Revenue forecasting | Seven-day information horizon, detrended features, time-ordered holdout | Forecast vs seasonal-naive evaluation |
 | Anomaly detection | Isolation Forest trained on an earlier time period | Suspicious-order ranking on an unseen later period |
-| Data engineering | DuckDB, partitioned Parquet, ZSTD, data-quality gates | Queryable analytical lake with atomic publication |
+| Data engineering | DuckDB, partitioned Parquet, ZSTD, data-quality gates | Queryable analytical lake with rollback-safe staged publication |
 | Basket intelligence | Category co-occurrence, support, confidence and lift | Cross-sell hypotheses for merchandising teams |
 | Executive reporting | SQL KPI layer + interactive Streamlit dashboard | Revenue, customer, product, channel and risk views |
 
@@ -32,7 +32,7 @@ All model metrics are recomputed by the pipeline and written to `reports/metrics
 - **Baseline-first evaluation:** churn is compared with logistic regression; forecasting is compared with a seasonal naive model.
 - **Merchandising signals:** category co-occurrence reports support, directional confidence and lift. These are association signals, not causal uplift claims.
 - **Imperfect data is intentional:** injected suspicious transactions make anomaly detection measurable; labels are reserved for holdout evaluation and are not used to fit the detector.
-- **Data-quality gates:** duplicate IDs, orphan facts, invalid prices/quantities, invalid discounts and null timestamps fail the ETL. ETL output is staged and only swapped into place after all gates and Parquet writes succeed; a failed run preserves the last good lake.
+- **Data-quality gates:** duplicate IDs, orphan facts, invalid prices/quantities, invalid discounts and null timestamps fail the ETL. ETL output is staged and only swapped into place after all gates and Parquet writes succeed; failed runs preserve the last good lake, and a subsequent run can recover a backup left by an interrupted directory swap.
 - **Reproducible:** deterministic seed, one-command run, small CI test suite, machine-readable `reports/metrics.json`.
 - **Communicable:** SQL KPIs, PNG figures, segment profiles, a holdout-only retention opportunity CSV and a standalone Plotly dashboard are exported.
 - **Decision support:** customers in the untouched churn holdout are ranked by score-weighted revenue exposure, not probability alone. The worklist is explicitly an offline evaluation artifact.
