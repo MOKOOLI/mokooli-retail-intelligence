@@ -90,7 +90,13 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
                       / float(kp["monthly_kpis"]["revenue"].fillna(0).sum()), 2)
                 if float(kp["monthly_kpis"]["revenue"].fillna(0).sum()) else 0.0
             ),
-            "inventory": kp["inventory_health"].iloc[0].to_dict(),
+            "inventory": {
+                "total_skus": int(kp["inventory_health"].iloc[0]["total_skus"]),
+                "tracked_skus": int(kp["inventory_health"].iloc[0]["tracked_skus"]),
+                "out_of_stock_skus": int(kp["inventory_health"].iloc[0]["out_of_stock_skus"]),
+                "low_stock_skus": int(kp["inventory_health"].iloc[0]["low_stock_skus"]),
+                "inventory_data_coverage_pct": float(kp["inventory_health"].iloc[0]["inventory_data_coverage_pct"] or 0),
+            },
             "interpretation": "Gross margin is computed only on sales lines with a known unit cost; inventory recommendations require supplied stock and reorder-point values."
         },
         "cross_sell": {
