@@ -10,7 +10,12 @@ services:
       CUSTOMERS: "${CUSTOMERS:-10000}"
       GENERATE_DEMO_DATA: "${GENERATE_DEMO_DATA:-true}"
     volumes:
-      - ./data:/app/data
-      - ./reports:/app/reports
-      - ./models:/app/models
+      - retail_data:/app/data
+      - retail_reports:/app/reports
+      - retail_models:/app/models
     restart: unless-stopped
+
+volumes:
+  retail_data:
+  retail_reports:
+  retail_models:
