@@ -19,6 +19,7 @@ MOKOOLI answers it with a reproducible Python pipeline that generates **120,000 
 | Revenue forecasting | Seven-day information horizon, detrended features, time-ordered holdout | Forecast vs seasonal-naive evaluation |
 | Anomaly detection | Isolation Forest trained on an earlier time period | Suspicious-order ranking on an unseen later period |
 | Data engineering | DuckDB, partitioned Parquet, ZSTD, data-quality gates | Queryable analytical lake with atomic publication |
+| Basket intelligence | Category co-occurrence, support, confidence and lift | Cross-sell hypotheses for merchandising teams |
 | Executive reporting | SQL KPI layer + interactive Streamlit dashboard | Revenue, customer, product, channel and risk views |
 
 All model metrics are recomputed by the pipeline and written to `reports/metrics.json`. Historical headline scores are intentionally not hard-coded as current performance claims: the validation design has been strengthened, and synthetic-data results must be interpreted as engineering demonstrations rather than evidence of real-world business or model performance.
@@ -29,6 +30,7 @@ All model metrics are recomputed by the pipeline and written to `reports/metrics
 
 - **Leakage controls:** churn features stop at a declared cutoff; the churn decision threshold is selected from training-only out-of-fold predictions. Forecasting uses a 7-day information horizon and time-ordered holdout. Anomaly detection is trained on an earlier period and evaluated on a later unseen period.
 - **Baseline-first evaluation:** churn is compared with logistic regression; forecasting is compared with a seasonal naive model.
+- **Merchandising signals:** category co-occurrence reports support, directional confidence and lift. These are association signals, not causal uplift claims.
 - **Imperfect data is intentional:** injected suspicious transactions make anomaly detection measurable; labels are reserved for holdout evaluation and are not used to fit the detector.
 - **Data-quality gates:** duplicate IDs, orphan facts, invalid prices/quantities, invalid discounts and null timestamps fail the ETL. ETL output is staged and only swapped into place after all gates and Parquet writes succeed; a failed run preserves the last good lake.
 - **Reproducible:** deterministic seed, one-command run, small CI test suite, machine-readable `reports/metrics.json`.
@@ -122,7 +124,7 @@ pytest -q
 src/mokooli/
 ├── data_generator.py   # deterministic customers, products, orders, order lines
 ├── etl.py              # DuckDB ingestion, quality gates, Parquet partitions
-├── analytics.py        # named SQL queries + retention matrix
+├── analytics.py        # named SQL queries + retention matrix + category affinity
 ├── features.py         # point-in-time churn features
 ├── churn_model.py      # baseline, boosted model, metrics, importances
 ├── segmentation.py     # RFM + K-Means + silhouette selection
