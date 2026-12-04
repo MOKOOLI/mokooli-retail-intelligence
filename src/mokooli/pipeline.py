@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pandas as pd
 
-from . import analytics, anomaly, churn_model, data_generator, etl, forecasting, segmentation, viz
+from . import analytics, anomaly, churn_model, data_generator, etl, forecasting, retention, segmentation, viz
 from .config import Config
 from .features import churn_dataset
 
@@ -55,6 +55,10 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
         fc = forecasting.forecast(con, cfg.forecast_test_days, cfg.seed)
     with T("8. anomaly detection"):
         an = anomaly.detect(con, cfg.seed)
+    with T("9. retention prioritization (holdout analysis)"):
+        retention_candidates = retention.build_opportunities(
+            ch["holdout"], horizon_days=cfg.churn_horizon_days
+        )
 
     metrics = {
         "etl": etl_stats,
@@ -66,6 +70,18 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
                          "sizes": seg["profile"]["size"].to_dict()},
         "forecast": fc["metrics"],
         "anomaly": an["metrics"],
+        "retention": {
+            "cohort": "held-out evaluation customers only",
+            "horizon_days": cfg.churn_horizon_days,
+            "customers_ranked": int(len(retention_candidates)),
+            "estimated_revenue_at_risk": round(
+                float(retention_candidates["revenue_at_risk_90d"].sum()), 2
+            ),
+            "interpretation": (
+                "Revenue run-rate proxy multiplied by predicted churn risk; "
+                "not profit, campaign uplift, or realized revenue."
+            ),
+        },
         "kpis": {"total_revenue": round(float(kp["monthly_kpis"]["revenue"].sum()), 2),
                  "total_orders": int(kp["monthly_kpis"]["orders"].sum()),
                  "avg_order_value": round(float(kp["monthly_kpis"]["revenue"].sum()
@@ -86,6 +102,9 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
                           cfg.reports_dir / "dashboard.html")
             seg["profile"].round(2).to_csv(cfg.reports_dir / "segment_profiles.csv")
             kp["monthly_kpis"].to_csv(cfg.reports_dir / "monthly_kpis.csv", index=False)
+    retention_candidates.to_csv(
+        cfg.reports_dir / "retention_opportunities_holdout.csv", index=False
+    )
     metrics["runtime_seconds"] = T.t
     (cfg.reports_dir / "metrics.json").write_text(json.dumps(metrics, indent=2, default=str))
     return metrics
