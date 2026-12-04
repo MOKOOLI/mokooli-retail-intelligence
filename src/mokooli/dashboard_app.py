@@ -251,8 +251,9 @@ with f1:
         fig.update_layout(height=340, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
         st.plotly_chart(fig, use_container_width=True)
         st.caption(
-            f"Model MAPE: {forecast_metrics.get('model_mape', 0):.1%} · "
-            f"Seasonal naive MAPE: {forecast_metrics.get('naive_mape', 0):.1%}"
+            f"Model WAPE: {forecast_metrics.get('model_wape', 0):.1%} · "
+            f"Seasonal naive WAPE: {forecast_metrics.get('naive_wape', 0):.1%} · "
+            f"MAPE evaluated on {forecast_metrics.get('mape_scope', 'positive-sales days')}"
         )
 with f2:
     st.markdown("**Suspicious-order scoring · unseen time window**")
