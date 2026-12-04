@@ -69,6 +69,11 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
         "segmentation": {"k": seg["k"], "silhouette": {str(k): round(v, 4) for k, v in seg["silhouette"].items()},
                          "sizes": seg["profile"]["size"].to_dict()},
         "forecast": fc["metrics"],
+        "cross_sell": {
+            "category_pairs_found": int(len(kp["category_affinity"])),
+            "top_pairs_by_lift": kp["category_affinity"].head(10).to_dict(orient="records"),
+            "interpretation": "Basket co-occurrence association, not causal product affinity or incremental revenue."
+        },
         "anomaly": an["metrics"],
         "retention": {
             "cohort": "held-out evaluation customers only",
@@ -107,6 +112,7 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
     kp["category_revenue"].to_csv(cfg.reports_dir / "category_revenue.csv", index=False)
     kp["country_revenue"].to_csv(cfg.reports_dir / "country_revenue.csv", index=False)
     kp["channel_mix"].to_csv(cfg.reports_dir / "channel_mix.csv", index=False)
+    kp["category_affinity"].to_csv(cfg.reports_dir / "category_affinity.csv", index=False)
     ch["holdout"].to_csv(cfg.reports_dir / "churn_holdout_scores.csv", index=False)
     an["scores"].to_csv(cfg.reports_dir / "anomaly_holdout_scores.csv", index=False)
     forecast_frame = pd.DataFrame({
