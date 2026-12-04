@@ -133,11 +133,11 @@ st.caption(
 
 left, right = st.columns([1.65, 1])
 with left:
-    st.subheader("Revenue performance")
+    st.subheader("Net sales performance")
     if not filtered.empty:
         fig = px.area(
             filtered, x="month", y="revenue", markers=True,
-            labels={"month": "Month", "revenue": "Revenue (€)"},
+            labels={"month": "Month", "revenue": "Net sales (€)"},
         )
         fig.update_traces(line_color="#25b8c6", fillcolor="rgba(37,184,198,.15)")
         fig.update_layout(height=340, margin=dict(l=8, r=8, t=20, b=8), template="plotly_dark")
@@ -163,7 +163,7 @@ with c1:
         fig = px.bar(
             categories.head(12).sort_values("revenue"),
             x="revenue", y="category", orientation="h",
-            labels={"revenue": "Revenue (€)", "category": "Category"},
+            labels={"revenue": "Net sales (€)", "category": "Category"},
         )
         fig.update_traces(marker_color="#6d7df2")
         fig.update_layout(height=380, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
