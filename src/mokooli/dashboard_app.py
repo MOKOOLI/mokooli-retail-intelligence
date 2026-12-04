@@ -117,11 +117,15 @@ churn_metrics = metrics.get("churn", {}).get("metrics", {}).get("gradient_boosti
 forecast_metrics = metrics.get("forecast", {})
 anomaly_metrics = metrics.get("anomaly", {})
 
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Revenue", money(revenue), help="Sum of completed order revenue in the selected months")
-m2.metric("Orders", f"{orders:,}")
+m1, m2, m3, m4, m5 = st.columns(5)
+m1.metric("Net sales", money(revenue), help="Order value excluding fully returned and cancelled orders")
+m2.metric("Completed orders", f"{orders:,}")
 m3.metric("Average order value", money(aov))
 m4.metric("Active customer-months", f"{active_customers:,}")
+eligible_orders = orders + int(filtered["returned_orders"].sum()) if "returned_orders" in filtered else orders
+returned_orders = int(filtered["returned_orders"].sum()) if "returned_orders" in filtered else 0
+return_rate = returned_orders / eligible_orders if eligible_orders else 0.0
+m5.metric("Return rate", f"{return_rate:.1%}")
 
 st.caption(
     "Active customer-months is the sum of monthly active customers, not a deduplicated unique-customer count."
