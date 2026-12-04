@@ -1,6 +1,6 @@
 """Daily revenue forecasting (7-day lead time) vs a seasonal-naive baseline.
 
-Trick that matters: the target is *detrended* - we predict log(y / 28-day rolling mean),
+Trick that matters: the target is *detrended* - we predict a smoothed log ratio of net daily sales to the 28-day rolling mean,
 so tree models don't have to extrapolate the growth trend they can't represent.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ HORIZON = 7
 
 def daily_series(con) -> pd.Series:
     s = con.execute("""SELECT order_date AS d, SUM(order_value) AS revenue FROM fact_orders
-                       WHERE NOT is_injected_anomaly AND NOT is_cancelled GROUP BY 1 ORDER BY 1""").df()
+                       WHERE NOT is_injected_anomaly AND NOT is_cancelled AND NOT is_returned GROUP BY 1 ORDER BY 1""").df()
     return s.set_index(pd.to_datetime(s["d"]))["revenue"].asfreq("D", fill_value=0)
 
 
