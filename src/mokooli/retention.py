@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-REQUIRED_COLUMNS = {"customer_id", "avg_order_value", "orders_per_month", "churn_probability"}
+REQUIRED_COLUMNS = {"customer_id", "avg_order_value", "orders_per_month", "churn_score"}
 
 
 def build_opportunities(
@@ -17,11 +17,11 @@ def build_opportunities(
     horizon_days: int = 90,
     top_n: int | None = 5_000,
 ) -> pd.DataFrame:
-    """Rank a scored customer cohort by estimated revenue exposed to churn.
+    """Rank a scored customer cohort by model-score-weighted revenue exposure.
 
     Expected horizon revenue is a simple run-rate proxy:
     average order value × monthly order frequency × horizon months.
-    It is not a forecast of realized revenue and does not imply gross margin.
+    It is not a calibrated expected loss, forecast of realized revenue, or gross margin estimate.
     """
     missing = REQUIRED_COLUMNS - set(scored_customers.columns)
     if missing:
@@ -31,7 +31,7 @@ def build_opportunities(
     if top_n is not None and top_n <= 0:
         raise ValueError("top_n must be positive or None")
     expected_col = f"expected_revenue_{horizon_days}d"
-    risk_col = f"revenue_at_risk_{horizon_days}d"
+    risk_col = f"score_weighted_revenue_{horizon_days}d"
     if scored_customers.empty:
         return pd.DataFrame(columns=[
             "customer_id", "churn_probability", "risk_band", "value_band",
