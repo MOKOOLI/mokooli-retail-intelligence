@@ -7,6 +7,15 @@ import pandas as pd
 def churn_dataset(con, cutoff: str, horizon_days: int, active_window_days: int = 180) -> pd.DataFrame:
     """Population = customers who bought in the `active_window_days` before the cutoff
     (already-lost customers are trivially predictable and would inflate metrics)."""
+    try:
+        cutoff = pd.Timestamp(cutoff).date().isoformat()
+    except (TypeError, ValueError) as exc:
+        raise ValueError("cutoff must be a valid ISO date") from exc
+    if not isinstance(horizon_days, int) or horizon_days <= 0:
+        raise ValueError("horizon_days must be a positive integer")
+    if not isinstance(active_window_days, int) or active_window_days <= 0:
+        raise ValueError("active_window_days must be a positive integer")
+
     q = f"""
     WITH hist AS (
         SELECT * FROM fact_orders WHERE order_date < DATE '{cutoff}' AND NOT is_injected_anomaly
@@ -38,13 +47,6 @@ def churn_dataset(con, cutoff: str, horizon_days: int, active_window_days: int =
     FROM feats f JOIN customers c USING(customer_id)
     LEFT JOIN future fu USING(customer_id)
     """
-    try:
-        cutoff = pd.Timestamp(cutoff).date().isoformat()
-    except (TypeError, ValueError) as exc:
-        raise ValueError("cutoff must be a valid ISO date") from exc
-    if horizon_days <= 0 or active_window_days <= 0:
-        raise ValueError("horizon_days and active_window_days must be positive")
-    q = q.replace("DATE '{cutoff}'", f"DATE '{cutoff}'")
     df = con.execute(q).df()
     df = df[df["recency_days"] <= active_window_days].reset_index(drop=True)
     df["std_order_value"] = df["std_order_value"].fillna(0)
