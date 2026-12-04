@@ -101,7 +101,20 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
             viz.dashboard(kp["monthly_kpis"], kp["category_revenue"], seg, fc, metrics,
                           cfg.reports_dir / "dashboard.html")
             seg["profile"].round(2).to_csv(cfg.reports_dir / "segment_profiles.csv")
+            seg["assignments"].to_csv(cfg.reports_dir / "customer_segments.csv", index=False)
             kp["monthly_kpis"].to_csv(cfg.reports_dir / "monthly_kpis.csv", index=False)
+            kp["category_revenue"].to_csv(cfg.reports_dir / "category_revenue.csv", index=False)
+            kp["country_revenue"].to_csv(cfg.reports_dir / "country_revenue.csv", index=False)
+            kp["channel_mix"].to_csv(cfg.reports_dir / "channel_mix.csv", index=False)
+            ch["holdout"].to_csv(cfg.reports_dir / "churn_holdout_scores.csv", index=False)
+            an["scores"].to_csv(cfg.reports_dir / "anomaly_holdout_scores.csv", index=False)
+            forecast_frame = pd.DataFrame({
+                "date": fc["test_index"],
+                "actual_revenue": fc["series"].reindex(fc["test_index"]).to_numpy(),
+                "forecast_revenue": fc["pred"],
+                "seasonal_naive_revenue": fc["naive"],
+            })
+            forecast_frame.to_csv(cfg.reports_dir / "forecast_holdout.csv", index=False)
     retention_candidates.to_csv(
         cfg.reports_dir / "retention_opportunities_holdout.csv", index=False
     )
