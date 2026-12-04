@@ -30,10 +30,12 @@ def build_opportunities(
         raise ValueError("horizon_days must be positive")
     if top_n is not None and top_n <= 0:
         raise ValueError("top_n must be positive or None")
+    expected_col = f"expected_revenue_{horizon_days}d"
+    risk_col = f"revenue_at_risk_{horizon_days}d"
     if scored_customers.empty:
         return pd.DataFrame(columns=[
             "customer_id", "churn_probability", "risk_band", "value_band",
-            "expected_revenue_90d", "revenue_at_risk_90d", "priority_rank", "recommended_action",
+            expected_col, risk_col, "priority_rank", "recommended_action",
         ])
 
     result = scored_customers.copy()
@@ -51,12 +53,10 @@ def build_opportunities(
         raise ValueError("customer_id must be present and unique within the scored cohort")
 
     horizon_months = horizon_days / 30.4375
-    result["expected_revenue_90d"] = (
+    result[expected_col] = (
         result["avg_order_value"] * result["orders_per_month"] * horizon_months
     )
-    result["revenue_at_risk_90d"] = (
-        result["expected_revenue_90d"] * result["churn_probability"]
-    )
+    result[risk_col] = result[expected_col] * result["churn_probability"]
 
     probability = result["churn_probability"]
     result["risk_band"] = np.select(
@@ -64,7 +64,7 @@ def build_opportunities(
         ["High", "Elevated", "Watch"],
         default="Low",
     )
-    value_rank = result["expected_revenue_90d"].rank(method="average", pct=True)
+    value_rank = result[expected_col].rank(method="average", pct=True)
     result["value_band"] = np.select(
         [value_rank >= 0.80, value_rank >= 0.40],
         ["High", "Medium"],
@@ -86,7 +86,7 @@ def build_opportunities(
         default="No immediate action",
     )
     result = result.sort_values(
-        ["revenue_at_risk_90d", "churn_probability"],
+        [risk_col, "churn_probability"],
         ascending=False,
         kind="stable",
     ).reset_index(drop=True)
