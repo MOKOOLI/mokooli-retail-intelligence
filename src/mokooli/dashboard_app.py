@@ -67,6 +67,7 @@ monthly = load_csv("monthly_kpis.csv")
 categories = load_csv("category_revenue.csv")
 countries = load_csv("country_revenue.csv")
 channels = load_csv("channel_mix.csv")
+affinity = load_csv("category_affinity.csv")
 segments = load_csv("segment_profiles.csv")
 retention = load_csv("retention_opportunities_holdout.csv")
 churn = load_csv("churn_holdout_scores.csv")
@@ -173,6 +174,33 @@ with c2:
         fig.update_traces(marker_color="#21a68a")
         fig.update_layout(height=380, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
         st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+st.subheader("Basket intelligence · Cross-sell opportunities")
+if not affinity.empty:
+    affinity_view = affinity.head(15).copy()
+    affinity_view["pair"] = affinity_view["category_a"] + " → " + affinity_view["category_b"]
+    fig = px.bar(
+        affinity_view.sort_values("lift"),
+        x="lift", y="pair", orientation="h",
+        hover_data=["pair_orders", "support", "confidence_a_to_b", "confidence_b_to_a"],
+        labels={"lift": "Association lift", "pair": "Category pair"},
+    )
+    fig.add_vline(x=1, line_dash="dash", line_color="#e2a84b")
+    fig.update_traces(marker_color="#24b8c6")
+    fig.update_layout(height=430, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+    st.plotly_chart(fig, use_container_width=True)
+    st.dataframe(
+        affinity[["category_a", "category_b", "pair_orders", "support",
+                  "confidence_a_to_b", "confidence_b_to_a", "lift"]].head(20),
+        use_container_width=True, hide_index=True,
+    )
+    st.caption(
+        "Lift above 1 indicates the pair appears together more often than expected under independence. "
+        "This is an association signal, not proof that a bundle or recommendation will cause incremental sales."
+    )
+else:
+    st.info("No category pairs passed the minimum transaction-support threshold.")
 
 st.divider()
 st.subheader("Customer intelligence")
