@@ -23,10 +23,11 @@ FROM fact_orders GROUP BY 1 ORDER BY orders DESC;
 
 -- name: cohort_retention
 WITH first AS (
-    SELECT customer_id, DATE_TRUNC('month', MIN(order_date)) AS cohort FROM fact_orders GROUP BY 1
+    SELECT customer_id, DATE_TRUNC('month', MIN(order_date)) AS cohort FROM fact_orders
+    WHERE NOT is_injected_anomaly GROUP BY 1
 ), act AS (
     SELECT DISTINCT o.customer_id, f.cohort,
            DATE_DIFF('month', f.cohort, DATE_TRUNC('month', o.order_date)) AS period
-    FROM fact_orders o JOIN first f USING(customer_id)
+    FROM fact_orders o JOIN first f USING(customer_id) WHERE NOT o.is_injected_anomaly
 )
 SELECT cohort, period, COUNT(*) AS customers FROM act GROUP BY 1, 2 ORDER BY 1, 2;
