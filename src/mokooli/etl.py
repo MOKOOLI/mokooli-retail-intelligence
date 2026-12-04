@@ -101,6 +101,8 @@ def run(cfg: Config) -> dict:
         if "is_injected_anomaly" not in order_columns:
             # External retailer exports have no synthetic benchmark label.
             con.execute("ALTER TABLE orders ADD COLUMN is_injected_anomaly BOOLEAN DEFAULT FALSE")
+        if "is_cancelled" not in order_columns:
+            con.execute("ALTER TABLE orders ADD COLUMN is_cancelled BOOLEAN DEFAULT FALSE")
         con.execute(
             f"CREATE TABLE items AS SELECT * FROM read_csv_auto({_sql_path(raw / 'order_items_part*.csv')})"
         )
@@ -122,7 +124,7 @@ def run(cfg: Config) -> dict:
             "null_item_amounts": "SELECT COUNT(*) FROM items WHERE quantity IS NULL OR unit_price IS NULL OR line_total IS NULL",
             "null_discount_pct": "SELECT COUNT(*) FROM orders WHERE discount_pct IS NULL",
             "null_order_channels": "SELECT COUNT(*) FROM orders WHERE channel IS NULL",
-            "null_order_flags": "SELECT COUNT(*) FROM orders WHERE is_returned IS NULL OR is_injected_anomaly IS NULL",
+            "null_order_flags": "SELECT COUNT(*) FROM orders WHERE is_returned IS NULL OR is_injected_anomaly IS NULL OR is_cancelled IS NULL",
             "duplicate_customer_ids": "SELECT COUNT(*) - COUNT(DISTINCT customer_id) FROM customers",
             "duplicate_product_ids": "SELECT COUNT(*) - COUNT(DISTINCT product_id) FROM products",
             "duplicate_order_ids": "SELECT COUNT(*) - COUNT(DISTINCT order_id) FROM orders",
@@ -143,7 +145,7 @@ def run(cfg: Config) -> dict:
         con.execute("""
             CREATE TABLE fact_orders AS
             SELECT o.order_id, o.customer_id, o.order_ts, CAST(o.order_ts AS DATE) AS order_date,
-                   o.channel, o.discount_pct, o.is_returned, o.is_injected_anomaly,
+                   o.channel, o.discount_pct, o.is_returned, o.is_injected_anomaly, o.is_cancelled,
                    c.country,
                    SUM(i.line_total) AS order_value,
                    SUM(i.quantity) AS units,
@@ -158,7 +160,7 @@ def run(cfg: Config) -> dict:
         """)
         con.execute("""
             CREATE TABLE fact_items AS
-            SELECT i.*, p.category, o.is_injected_anomaly, YEAR(o.order_ts) AS year
+            SELECT i.*, p.category, o.is_injected_anomaly, o.is_cancelled, YEAR(o.order_ts) AS year
             FROM items i
             JOIN products p USING(product_id)
             JOIN orders o USING(order_id)
