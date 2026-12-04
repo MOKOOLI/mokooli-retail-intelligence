@@ -32,9 +32,10 @@ def detect(con, seed: int, train_fraction: float = 0.70) -> dict:
     if len(df) < 20:
         raise ValueError("At least 20 orders are required for chronological anomaly evaluation")
 
-    split_at = int(len(df) * train_fraction)
-    train = df.iloc[:split_at].copy()
-    test = df.iloc[split_at:].copy()
+    df["order_ts"] = pd.to_datetime(df["order_ts"], errors="raise")
+    split_timestamp = df["order_ts"].quantile(train_fraction)
+    train = df[df["order_ts"] <= split_timestamp].copy()
+    test = df[df["order_ts"] > split_timestamp].copy()
     if train.empty or test.empty:
         raise ValueError("Chronological anomaly split produced an empty partition")
 
