@@ -76,6 +76,23 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
         "segmentation": {"k": seg["k"], "silhouette": {str(k): round(v, 4) for k, v in seg["silhouette"].items()},
                          "sizes": seg["profile"]["size"].to_dict()},
         "forecast": fc["metrics"],
+        "profitability": {
+            "costed_net_sales": round(float(kp["monthly_kpis"]["costed_revenue"].fillna(0).sum()), 2),
+            "cogs": round(float(kp["monthly_kpis"]["cogs"].fillna(0).sum()), 2),
+            "gross_profit": round(float(kp["monthly_kpis"]["gross_profit"].fillna(0).sum()), 2),
+            "gross_margin_pct": (
+                round(100 * float(kp["monthly_kpis"]["gross_profit"].fillna(0).sum())
+                      / float(kp["monthly_kpis"]["costed_revenue"].fillna(0).sum()), 2)
+                if float(kp["monthly_kpis"]["costed_revenue"].fillna(0).sum()) else None
+            ),
+            "cost_coverage_pct": (
+                round(100 * float(kp["monthly_kpis"]["costed_revenue"].fillna(0).sum())
+                      / float(kp["monthly_kpis"]["revenue"].fillna(0).sum()), 2)
+                if float(kp["monthly_kpis"]["revenue"].fillna(0).sum()) else 0.0
+            ),
+            "inventory": kp["inventory_health"].iloc[0].to_dict(),
+            "interpretation": "Gross margin is computed only on sales lines with a known unit cost; inventory recommendations require supplied stock and reorder-point values."
+        },
         "cross_sell": {
             "category_pairs_found": int(len(kp["category_affinity"])),
             "top_pairs_by_lift": kp["category_affinity"].head(10).to_dict(orient="records"),
@@ -131,6 +148,9 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
     kp["channel_mix"].to_csv(cfg.reports_dir / "channel_mix.csv", index=False)
     kp["cohort_matrix"].to_csv(cfg.reports_dir / "cohort_retention_matrix.csv")
     kp["category_affinity"].to_csv(cfg.reports_dir / "category_affinity.csv", index=False)
+    kp["category_profitability"].to_csv(cfg.reports_dir / "category_profitability.csv", index=False)
+    kp["inventory_health"].to_csv(cfg.reports_dir / "inventory_health.csv", index=False)
+    kp["reorder_recommendations"].to_csv(cfg.reports_dir / "reorder_recommendations.csv", index=False)
     ch["holdout"].to_csv(cfg.reports_dir / "churn_holdout_scores.csv", index=False)
     an["scores"].to_csv(cfg.reports_dir / "anomaly_holdout_scores.csv", index=False)
     forecast_frame = pd.DataFrame({
