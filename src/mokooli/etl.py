@@ -160,7 +160,7 @@ def run(cfg: Config) -> dict:
         """)
         con.execute("""
             CREATE TABLE fact_items AS
-            SELECT i.*, p.category, o.is_injected_anomaly, o.is_cancelled, YEAR(o.order_ts) AS year
+            SELECT i.*, p.category, o.is_injected_anomaly, o.is_cancelled, o.is_returned, YEAR(o.order_ts) AS year
             FROM items i
             JOIN products p USING(product_id)
             JOIN orders o USING(order_id)
