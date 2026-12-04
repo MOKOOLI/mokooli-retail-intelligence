@@ -138,6 +138,10 @@ reports/                # metrics, CSVs, figures, dashboard, retention worklist
 tests/                 # reproducibility, quality, leakage, model tests
 ```
 
+## Real retailer CSV imports
+
+A canonical CSV contract is available for mapped retailer exports. It documents required customer, product, order and order-line fields, schema checks, and the current limitations around currency, timezones and privacy: [Real data import guide](docs/REAL_DATA_IMPORT.md). Direct Shopify, WooCommerce, POS and ERP connectors are not implemented yet.
+
 ## Data and privacy
 
 The dataset is **synthetic**. No real customer names, emails, addresses or payment data are used. The generator is included so anyone can reproduce the exact analysis with the same seed. The code is a portfolio demonstration, not a production payment or fraud system. The retention worklist uses average order value × monthly order frequency as a revenue run-rate proxy; without product margin, campaign cost and measured uplift, it does not claim profit or campaign ROI.
