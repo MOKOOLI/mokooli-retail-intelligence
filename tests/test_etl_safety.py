@@ -110,3 +110,25 @@ def test_successful_etl_publishes_queryable_partitioned_lake(tmp_path):
         assert con.execute("SELECT COUNT(*) FROM fact_items").fetchone()[0] == 1
     finally:
         con.close()
+
+
+def test_etl_recovers_backup_after_interrupted_directory_swap(tmp_path):
+    lake = tmp_path / "lake"
+    backup = tmp_path / ".lake.backup-crash-recovery"
+    backup.mkdir()
+    marker = backup / "keep-me.txt"
+    marker.write_text("last successful generation")
+    cfg = Config(
+        data_dir=tmp_path,
+        raw_dir=tmp_path / "raw",
+        lake_dir=lake,
+        reports_dir=tmp_path / "reports",
+        figures_dir=tmp_path / "reports" / "figures",
+        models_dir=tmp_path / "models",
+    )
+
+    with pytest.raises(FileNotFoundError, match="Raw data is incomplete"):
+        run(cfg)
+
+    assert (lake / "keep-me.txt").read_text() == "last successful generation"
+    assert not backup.exists()
