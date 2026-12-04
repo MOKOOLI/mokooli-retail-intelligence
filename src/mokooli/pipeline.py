@@ -78,8 +78,8 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
                 float(retention_candidates[f"score_weighted_revenue_{cfg.churn_horizon_days}d"].sum()), 2
             ),
             "interpretation": (
-                "Revenue run-rate proxy multiplied by predicted churn risk; "
-                "not profit, campaign uplift, or realized revenue."
+                "Revenue run-rate proxy multiplied by an uncalibrated churn-model score; "
+                "not calibrated expected loss, profit, campaign uplift, or realized revenue."
             ),
         },
         "kpis": {"total_revenue": round(float(kp["monthly_kpis"]["revenue"].sum()), 2),
