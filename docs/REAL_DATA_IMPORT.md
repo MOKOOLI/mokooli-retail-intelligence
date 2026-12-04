@@ -27,7 +27,7 @@ Every order-item part must use the same header. Split large line-item exports in
 | `orders.csv` | `order_id, customer_id, order_ts, channel, discount_pct, is_returned` | Transaction header and timestamp |
 | `order_items_part*.csv` | `order_id, product_id, quantity, unit_price, line_total` | Transaction line items |
 
-The optional `is_injected_anomaly` column in `orders.csv` is used only by the synthetic benchmark to evaluate anomaly detection. If it is absent, ETL adds it as `FALSE`. With real data and no trusted fraud/abuse labels, anomaly scores remain exploratory and precision/recall cannot be reported.
+The optional `is_injected_anomaly` column in `orders.csv` is used only by the synthetic benchmark to evaluate anomaly detection. If it is absent, ETL adds it as `FALSE`. With real data and no trusted fraud/abuse labels, anomaly scores remain exploratory and precision/recall cannot be reported. The optional `is_cancelled` column defaults to `FALSE` when absent.
 
 ## Data requirements
 
@@ -37,6 +37,8 @@ The optional `is_injected_anomaly` column in `orders.csv` is used only by the sy
 - `order_ts` must be parseable by DuckDB as a timestamp.
 - `quantity` must be positive; prices and line totals cannot be negative.
 - `discount_pct` must be between 0 and 100.
+- `is_returned` should indicate a fully returned order; current net-sales KPIs exclude the entire order when this flag is true. Partial refunds/returns by line or amount are not modeled yet.
+- Optional `is_cancelled` defaults to false when absent. Cancelled orders are excluded from sales, cohort and forecasting calculations.
 - Boolean columns should be exported as true/false or 0/1.
 - The current dashboard and report labels assume **EUR**. Convert all financial fields to EUR before import and do not mix currencies. Multi-currency FX normalization and historical exchange-rate storage are not implemented yet.
 - Convert timestamps to one consistent timezone before import. Preserve the original source timezone and currency in your own source metadata; the current canonical fact model does not yet store multi-currency FX history.
