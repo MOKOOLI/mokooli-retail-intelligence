@@ -112,6 +112,7 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
     kp["category_revenue"].to_csv(cfg.reports_dir / "category_revenue.csv", index=False)
     kp["country_revenue"].to_csv(cfg.reports_dir / "country_revenue.csv", index=False)
     kp["channel_mix"].to_csv(cfg.reports_dir / "channel_mix.csv", index=False)
+    kp["cohort_matrix"].to_csv(cfg.reports_dir / "cohort_retention_matrix.csv")
     kp["category_affinity"].to_csv(cfg.reports_dir / "category_affinity.csv", index=False)
     ch["holdout"].to_csv(cfg.reports_dir / "churn_holdout_scores.csv", index=False)
     an["scores"].to_csv(cfg.reports_dir / "anomaly_holdout_scores.csv", index=False)
