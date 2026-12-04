@@ -1,8 +1,15 @@
-"""ETL layer: raw CSV landing zone -> validated, partitioned Parquet data lake (DuckDB)."""
+"""Safe ETL: validated raw CSVs -> atomically published partitioned Parquet lake.
+
+A failed ETL run never deletes or partially overwrites the last successful lake.
+"""
 from __future__ import annotations
 
 import logging
+import os
 import shutil
+import tempfile
+import uuid
+from pathlib import Path
 
 import duckdb
 
@@ -11,78 +18,170 @@ from .config import Config
 log = logging.getLogger(__name__)
 
 
+def _sql_path(path: Path) -> str:
+    """Quote a filesystem path as a DuckDB SQL string literal."""
+    return "'" + path.as_posix().replace("'", "''") + "'"
+
+
+def _required_raw_files(raw: Path) -> list[Path]:
+    required = [raw / "customers.csv", raw / "products.csv", raw / "orders.csv"]
+    missing = [path.name for path in required if not path.is_file()]
+    item_parts = sorted(raw.glob("order_items_part*.csv"))
+    if not item_parts:
+        missing.append("order_items_part*.csv")
+    if missing:
+        raise FileNotFoundError(f"Raw data is incomplete in {raw}: missing {', '.join(missing)}")
+    return required + item_parts
+
+
 def connect(cfg: Config) -> duckdb.DuckDBPyConnection:
+    """Open read-only analytical views over the last successfully published lake."""
+    lake = cfg.lake_dir
+    expected = [
+        lake / "customers.parquet",
+        lake / "products.parquet",
+        lake / "fact_orders",
+        lake / "fact_items",
+    ]
+    missing = [str(path) for path in expected if not path.exists()]
+    if missing:
+        raise FileNotFoundError(
+            "The Parquet lake is not ready. Run the ETL first; missing: " + ", ".join(missing)
+        )
+
     con = duckdb.connect()
     con.execute("PRAGMA threads=4")
-    lake = cfg.lake_dir.as_posix()
-    con.execute(f"CREATE OR REPLACE VIEW customers AS SELECT * FROM read_parquet('{lake}/customers.parquet')")
-    con.execute(f"CREATE OR REPLACE VIEW products  AS SELECT * FROM read_parquet('{lake}/products.parquet')")
-    con.execute(f"CREATE OR REPLACE VIEW fact_orders AS SELECT * FROM read_parquet('{lake}/fact_orders/*/*/*.parquet', hive_partitioning=true)")
-    con.execute(f"CREATE OR REPLACE VIEW fact_items  AS SELECT * FROM read_parquet('{lake}/fact_items/*/*.parquet', hive_partitioning=true)")
+    con.execute(f"CREATE OR REPLACE VIEW customers AS SELECT * FROM read_parquet({_sql_path(lake / 'customers.parquet')})")
+    con.execute(f"CREATE OR REPLACE VIEW products AS SELECT * FROM read_parquet({_sql_path(lake / 'products.parquet')})")
+    con.execute(
+        f"CREATE OR REPLACE VIEW fact_orders AS SELECT * FROM "
+        f"read_parquet({_sql_path(lake / 'fact_orders' / '*' / '*' / '*.parquet')}, hive_partitioning=true)"
+    )
+    con.execute(
+        f"CREATE OR REPLACE VIEW fact_items AS SELECT * FROM "
+        f"read_parquet({_sql_path(lake / 'fact_items' / '*' / '*.parquet')}, hive_partitioning=true)"
+    )
     return con
 
 
 def run(cfg: Config) -> dict:
-    raw, lake = cfg.raw_dir.as_posix(), cfg.lake_dir
-    if lake.exists():
-        shutil.rmtree(lake)
-    lake.mkdir(parents=True)
-    con = duckdb.connect()
-    con.execute("PRAGMA threads=4")
+    """Build the lake in a staging directory and atomically publish on success."""
+    raw, lake = cfg.raw_dir, cfg.lake_dir
+    _required_raw_files(raw)
+    lake.parent.mkdir(parents=True, exist_ok=True)
 
-    con.execute(f"CREATE TABLE customers AS SELECT * FROM read_csv_auto('{raw}/customers.csv')")
-    con.execute(f"CREATE TABLE products  AS SELECT * FROM read_csv_auto('{raw}/products.csv')")
-    con.execute(f"CREATE TABLE orders    AS SELECT * FROM read_csv_auto('{raw}/orders.csv')")
-    con.execute(f"CREATE TABLE items     AS SELECT * FROM read_csv_auto('{raw}/order_items_part*.csv')")
+    staging = Path(tempfile.mkdtemp(prefix=f".{lake.name}.staging-", dir=lake.parent))
+    backup = lake.parent / f".{lake.name}.backup-{uuid.uuid4().hex}"
+    con = None
+    published = False
+    try:
+        con = duckdb.connect()
+        con.execute("PRAGMA threads=4")
+        con.execute(f"CREATE TABLE customers AS SELECT * FROM read_csv_auto({_sql_path(raw / 'customers.csv')})")
+        con.execute(f"CREATE TABLE products AS SELECT * FROM read_csv_auto({_sql_path(raw / 'products.csv')})")
+        con.execute(f"CREATE TABLE orders AS SELECT * FROM read_csv_auto({_sql_path(raw / 'orders.csv')})")
+        con.execute(
+            f"CREATE TABLE items AS SELECT * FROM read_csv_auto({_sql_path(raw / 'order_items_part*.csv')})"
+        )
 
-    # ---- data-quality gates ----
-    checks = {
-        "duplicate_order_ids": "SELECT COUNT(*) - COUNT(DISTINCT order_id) FROM orders",
-        "orphan_items": "SELECT COUNT(*) FROM items i ANTI JOIN orders o USING(order_id)",
-        "orphan_orders": "SELECT COUNT(*) FROM orders o ANTI JOIN customers c USING(customer_id)",
-        "negative_prices": "SELECT COUNT(*) FROM items WHERE unit_price < 0 OR quantity <= 0",
-        "null_timestamps": "SELECT COUNT(*) FROM orders WHERE order_ts IS NULL",
-    }
-    dq = {k: con.execute(q).fetchone()[0] for k, q in checks.items()}
-    failed = {k: v for k, v in dq.items() if v}
-    if failed:
-        raise ValueError(f"Data-quality checks failed: {failed}")
+        # Data-quality gates run before any published data is touched.
+        checks = {
+            "empty_customers": "SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM customers",
+            "empty_products": "SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM products",
+            "empty_orders": "SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM orders",
+            "empty_items": "SELECT CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END FROM items",
+            "duplicate_customer_ids": "SELECT COUNT(*) - COUNT(DISTINCT customer_id) FROM customers",
+            "duplicate_product_ids": "SELECT COUNT(*) - COUNT(DISTINCT product_id) FROM products",
+            "duplicate_order_ids": "SELECT COUNT(*) - COUNT(DISTINCT order_id) FROM orders",
+            "orphan_items": "SELECT COUNT(*) FROM items i ANTI JOIN orders o USING(order_id)",
+            "orphan_orders": "SELECT COUNT(*) FROM orders o ANTI JOIN customers c USING(customer_id)",
+            "orphan_products": "SELECT COUNT(*) FROM items i ANTI JOIN products p USING(product_id)",
+            "invalid_item_values": "SELECT COUNT(*) FROM items WHERE unit_price < 0 OR quantity <= 0 OR line_total < 0",
+            "invalid_discounts": "SELECT COUNT(*) FROM orders WHERE discount_pct < 0 OR discount_pct > 100",
+            "null_timestamps": "SELECT COUNT(*) FROM orders WHERE order_ts IS NULL",
+        }
+        dq = {name: int(con.execute(query).fetchone()[0]) for name, query in checks.items()}
+        failed = {name: value for name, value in dq.items() if value}
+        if failed:
+            raise ValueError(f"Data-quality checks failed; previous lake preserved: {failed}")
 
-    # ---- enriched fact table ----
-    con.execute("""
-        CREATE TABLE fact_orders AS
-        SELECT o.order_id, o.customer_id, o.order_ts, CAST(o.order_ts AS DATE) AS order_date,
-               o.channel, o.discount_pct, o.is_returned, o.is_injected_anomaly,
-               c.country,
-               SUM(i.line_total)            AS order_value,
-               SUM(i.quantity)              AS units,
-               COUNT(*)                     AS n_lines,
-               COUNT(DISTINCT p.category)   AS n_categories,
-               YEAR(o.order_ts)  AS year, MONTH(o.order_ts) AS month
-        FROM orders o
-        JOIN items i USING(order_id)
-        JOIN products p USING(product_id)
-        JOIN customers c USING(customer_id)
-        GROUP BY ALL
-    """)
-    con.execute("""CREATE TABLE fact_items AS
-        SELECT i.*, p.category, YEAR(o.order_ts) AS year
-        FROM items i JOIN products p USING(product_id) JOIN orders o USING(order_id)""")
+        con.execute("""
+            CREATE TABLE fact_orders AS
+            SELECT o.order_id, o.customer_id, o.order_ts, CAST(o.order_ts AS DATE) AS order_date,
+                   o.channel, o.discount_pct, o.is_returned, o.is_injected_anomaly,
+                   c.country,
+                   SUM(i.line_total) AS order_value,
+                   SUM(i.quantity) AS units,
+                   COUNT(*) AS n_lines,
+                   COUNT(DISTINCT p.category) AS n_categories,
+                   YEAR(o.order_ts) AS year, MONTH(o.order_ts) AS month
+            FROM orders o
+            JOIN items i USING(order_id)
+            JOIN products p USING(product_id)
+            JOIN customers c USING(customer_id)
+            GROUP BY ALL
+        """)
+        con.execute("""
+            CREATE TABLE fact_items AS
+            SELECT i.*, p.category, YEAR(o.order_ts) AS year
+            FROM items i
+            JOIN products p USING(product_id)
+            JOIN orders o USING(order_id)
+        """)
 
-    con.execute(f"COPY customers TO '{lake / 'customers.parquet'}' (FORMAT PARQUET, COMPRESSION ZSTD)")
-    con.execute(f"COPY products  TO '{lake / 'products.parquet'}'  (FORMAT PARQUET, COMPRESSION ZSTD)")
-    con.execute(f"COPY fact_orders TO '{lake / 'fact_orders'}' (FORMAT PARQUET, PARTITION_BY (year, month), COMPRESSION ZSTD)")
-    con.execute(f"COPY fact_items  TO '{lake / 'fact_items'}'  (FORMAT PARQUET, PARTITION_BY (year), COMPRESSION ZSTD)")
+        con.execute(
+            f"COPY customers TO {_sql_path(staging / 'customers.parquet')} "
+            "(FORMAT PARQUET, COMPRESSION ZSTD)"
+        )
+        con.execute(
+            f"COPY products TO {_sql_path(staging / 'products.parquet')} "
+            "(FORMAT PARQUET, COMPRESSION ZSTD)"
+        )
+        con.execute(
+            f"COPY fact_orders TO {_sql_path(staging / 'fact_orders')} "
+            "(FORMAT PARQUET, PARTITION_BY (year, month), COMPRESSION ZSTD)"
+        )
+        con.execute(
+            f"COPY fact_items TO {_sql_path(staging / 'fact_items')} "
+            "(FORMAT PARQUET, PARTITION_BY (year), COMPRESSION ZSTD)"
+        )
 
-    stats = {
-        "rows_customers": con.execute("SELECT COUNT(*) FROM customers").fetchone()[0],
-        "rows_orders": con.execute("SELECT COUNT(*) FROM fact_orders").fetchone()[0],
-        "rows_items": con.execute("SELECT COUNT(*) FROM fact_items").fetchone()[0],
-        "data_quality": dq,
-    }
-    raw_mb = sum(p.stat().st_size for p in cfg.raw_dir.glob("*.csv")) / 1e6
-    lake_mb = sum(p.stat().st_size for p in lake.rglob("*.parquet")) / 1e6
-    stats.update(raw_csv_mb=round(raw_mb, 1), lake_parquet_mb=round(lake_mb, 1),
-                 compression_ratio=round(raw_mb / lake_mb, 1))
-    log.info("ETL done: %s", stats)
-    return stats
+        stats = {
+            "rows_customers": int(con.execute("SELECT COUNT(*) FROM customers").fetchone()[0]),
+            "rows_orders": int(con.execute("SELECT COUNT(*) FROM fact_orders").fetchone()[0]),
+            "rows_items": int(con.execute("SELECT COUNT(*) FROM fact_items").fetchone()[0]),
+            "data_quality": dq,
+        }
+        raw_mb = sum(path.stat().st_size for path in raw.glob("*.csv")) / 1e6
+        lake_mb = sum(path.stat().st_size for path in staging.rglob("*.parquet")) / 1e6
+        stats.update(
+            raw_csv_mb=round(raw_mb, 1),
+            lake_parquet_mb=round(lake_mb, 1),
+            compression_ratio=round(raw_mb / lake_mb, 1) if lake_mb else None,
+        )
+
+        con.close()
+        con = None
+
+        # Swap only after every read, gate, transform and Parquet write succeeded.
+        if lake.exists():
+            os.replace(lake, backup)
+        try:
+            os.replace(staging, lake)
+            published = True
+        except Exception:
+            if backup.exists() and not lake.exists():
+                os.replace(backup, lake)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
+        log.info("ETL published successfully: %s", stats)
+        return stats
+    finally:
+        if con is not None:
+            con.close()
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        # A backup is retained only if rollback itself could not restore the lake.
+        if backup.exists() and lake.exists():
+            shutil.rmtree(backup, ignore_errors=True)
