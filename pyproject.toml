@@ -20,6 +20,7 @@ dev = ["pytest>=8.0", "ruff>=0.5"]
 
 [project.scripts]
 mokooli-pipeline = "mokooli.pipeline:main"
+mokooli-import-woocommerce = "mokooli.sources.woocommerce:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
