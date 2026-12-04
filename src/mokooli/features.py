@@ -38,6 +38,13 @@ def churn_dataset(con, cutoff: str, horizon_days: int, active_window_days: int =
     FROM feats f JOIN customers c USING(customer_id)
     LEFT JOIN future fu USING(customer_id)
     """
+    try:
+        cutoff = pd.Timestamp(cutoff).date().isoformat()
+    except (TypeError, ValueError) as exc:
+        raise ValueError("cutoff must be a valid ISO date") from exc
+    if horizon_days <= 0 or active_window_days <= 0:
+        raise ValueError("horizon_days and active_window_days must be positive")
+    q = q.replace("DATE '{cutoff}'", f"DATE '{cutoff}'")
     df = con.execute(q).df()
     df = df[df["recency_days"] <= active_window_days].reset_index(drop=True)
     df["std_order_value"] = df["std_order_value"].fillna(0)
