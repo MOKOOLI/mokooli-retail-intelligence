@@ -93,3 +93,20 @@ def test_connect_fails_with_actionable_message_when_lake_missing(tmp_path):
     )
     with pytest.raises(FileNotFoundError, match="Run the ETL first"):
         connect(cfg)
+
+
+def test_successful_etl_publishes_queryable_partitioned_lake(tmp_path):
+    cfg = _raw_fixture(tmp_path)
+    stats = run(cfg)
+    assert stats["rows_customers"] == 1
+    assert stats["rows_orders"] == 1
+    assert stats["rows_items"] == 1
+    assert all(value == 0 for value in stats["data_quality"].values())
+
+    con = connect(cfg)
+    try:
+        assert con.execute("SELECT COUNT(*) FROM fact_orders").fetchone()[0] == 1
+        assert con.execute("SELECT SUM(order_value) FROM fact_orders").fetchone()[0] == 10.0
+        assert con.execute("SELECT COUNT(*) FROM fact_items").fetchone()[0] == 1
+    finally:
+        con.close()
