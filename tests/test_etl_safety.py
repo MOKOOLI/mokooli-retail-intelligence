@@ -8,7 +8,8 @@ from mokooli.etl import connect, run
 
 
 def _raw_fixture(
-    root: Path, duplicate_order_ids: bool = False, include_synthetic_label: bool = True
+    root: Path, duplicate_order_ids: bool = False, include_synthetic_label: bool = True,
+    include_commercial_fields: bool = False,
 ) -> Config:
     raw = root / "raw"
     raw.mkdir(parents=True)
@@ -21,11 +22,10 @@ def _raw_fixture(
         "acquisition_channel": ["organic"],
         "newsletter": [True],
     }).to_csv(raw / "customers.csv", index=False)
-    pd.DataFrame({
-        "product_id": [1],
-        "category": ["Books"],
-        "unit_price": [10.0],
-    }).to_csv(raw / "products.csv", index=False)
+    product_data = {"product_id": [1], "category": ["Books"], "unit_price": [10.0]}
+    if include_commercial_fields:
+        product_data.update({"unit_cost": [4.0], "stock_on_hand": [3], "reorder_point": [5]})
+    pd.DataFrame(product_data).to_csv(raw / "products.csv", index=False)
     order_ids = [1, 1] if duplicate_order_ids else [1]
     order_data = {
         "order_id": order_ids,
@@ -146,5 +146,43 @@ def test_real_retail_import_without_synthetic_label_defaults_to_false(tmp_path):
         assert con.execute(
             "SELECT COUNT(*) FROM fact_orders WHERE is_injected_anomaly"
         ).fetchone()[0] == 0
+    finally:
+        con.close()
+
+
+
+def test_optional_cost_and_inventory_are_not_fabricated_for_real_imports(tmp_path):
+    cfg = _raw_fixture(tmp_path)
+    run(cfg)
+    con = connect(cfg)
+    try:
+        row = con.execute(
+            "SELECT costed_revenue, cost_of_goods_sold, gross_profit FROM fact_orders"
+        ).fetchone()
+        assert row == (None, None, None)
+        inventory = con.execute(
+            "SELECT tracked_skus, inventory_data_coverage_pct FROM ("
+            "SELECT COUNT(*) FILTER (WHERE stock_on_hand IS NOT NULL AND reorder_point IS NOT NULL) AS tracked_skus, "
+            "100.0 * COUNT(*) FILTER (WHERE stock_on_hand IS NOT NULL AND reorder_point IS NOT NULL) / COUNT(*) "
+            "AS inventory_data_coverage_pct FROM products)"
+        ).fetchone()
+        assert inventory == (0, 0.0)
+    finally:
+        con.close()
+
+
+def test_cost_and_inventory_fields_enable_commercial_facts(tmp_path):
+    cfg = _raw_fixture(tmp_path, include_commercial_fields=True)
+    run(cfg)
+    con = connect(cfg)
+    try:
+        row = con.execute(
+            "SELECT costed_revenue, cost_of_goods_sold, gross_profit FROM fact_orders"
+        ).fetchone()
+        assert row == (10.0, 4.0, 6.0)
+        product = con.execute(
+            "SELECT stock_on_hand, reorder_point FROM products"
+        ).fetchone()
+        assert product == (3, 5)
     finally:
         con.close()
