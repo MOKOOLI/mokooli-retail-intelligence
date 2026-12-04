@@ -88,7 +88,7 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
                                                 / kp["monthly_kpis"]["orders"].sum()), 2)},
     }
     if figures:
-        with T("9. figures & dashboard"):
+        with T("10. figures & dashboard"):
             out = cfg.figures_dir
             viz.monthly_revenue(kp["monthly_kpis"], out)
             viz.cohort_heatmap(kp["cohort_matrix"], out)
