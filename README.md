@@ -4,30 +4,32 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**A production-style, end-to-end big-data analytics and machine-learning portfolio project.**
+**A production-oriented retail analytics and machine-learning reference platform.**
 
 > **Business question:** How can an e-commerce team find growth, predict customer churn, understand customer segments, forecast revenue, and catch suspicious orders from a large event dataset?
 
 MOKOOLI answers it with a reproducible Python pipeline that generates **120,000 customers, ~1.33M orders and ~4.0M order lines**, lands raw data into a simulated data lake, validates and transforms it with **DuckDB SQL + partitioned Parquet**, trains ML models with leakage-safe time cutoffs, produces stakeholder-ready reports, and exports an interactive dashboard.
 
-## Portfolio snapshot
+## Portfolio capabilities
 
-| Workstream | Method | Headline result |
-|---|---|---:|
-| Churn prediction | Logistic regression baseline vs histogram gradient boosting | **ROC-AUC 0.841**, PR-AUC 0.753, top-decile lift 2.7x |
-| Segmentation | Log-RFM + StandardScaler + K-Means + silhouette selection | 4 actionable segments |
-| Revenue forecast | 7-day lead, detrended lag features + gradient boosting | **MAPE 10.1%**, 37.1% MAE improvement vs seasonal naive |
-| Anomaly detection | Isolation Forest on transaction behavior | **91.4% precision@k**, PR-AUC 0.949 |
-| Retention prioritization | Holdout churn-model score × revenue run-rate proxy | Ranked score-weighted revenue exposure worklist |
-| Data engineering | DuckDB SQL, Parquet partitioning, ZSTD compression | **184.9 MB CSV → 55.0 MB Parquet (3.4x)** |
+| Workstream | Capability | Business output |
+|---|---|---|
+| Customer churn | Logistic regression baseline + gradient boosting, training-only threshold selection | Holdout risk scores and retention-priority worklist |
+| Segmentation | Log-RFM, standardized K-Means, silhouette comparison | Customer segment assignments and profiles |
+| Revenue forecasting | Seven-day information horizon, detrended features, time-ordered holdout | Forecast vs seasonal-naive evaluation |
+| Anomaly detection | Isolation Forest trained on an earlier time period | Suspicious-order ranking on an unseen later period |
+| Data engineering | DuckDB, partitioned Parquet, ZSTD, data-quality gates | Queryable analytical lake with atomic publication |
+| Executive reporting | SQL KPI layer + interactive Streamlit dashboard | Revenue, customer, product, channel and risk views |
+
+All model metrics are recomputed by the pipeline and written to `reports/metrics.json`. Historical headline scores are intentionally not hard-coded as current performance claims: the validation design has been strengthened, and synthetic-data results must be interpreted as engineering demonstrations rather than evidence of real-world business or model performance.
 
 ![MOKOOLI analytics board](reports/figures/01_monthly_revenue.png)
 
 ## Why this is credible
 
-- **No leakage by design:** churn features stop at a declared cutoff; the label is future behavior only. Forecasting uses a 7-day information horizon and time-ordered holdout.
+- **Leakage controls:** churn features stop at a declared cutoff; the churn decision threshold is selected from training-only out-of-fold predictions. Forecasting uses a 7-day information horizon and time-ordered holdout. Anomaly detection is trained on an earlier period and evaluated on a later unseen period.
 - **Baseline-first evaluation:** churn is compared with logistic regression; forecasting is compared with a seasonal naive model.
-- **Imperfect data is intentional:** injected suspicious transactions make anomaly detection measurable instead of a decorative chart.
+- **Imperfect data is intentional:** injected suspicious transactions make anomaly detection measurable; labels are reserved for holdout evaluation and are not used to fit the detector.
 - **Data-quality gates:** duplicate IDs, orphan facts, invalid prices/quantities, invalid discounts and null timestamps fail the ETL. ETL output is staged and only swapped into place after all gates and Parquet writes succeed; a failed run preserves the last good lake.
 - **Reproducible:** deterministic seed, one-command run, small CI test suite, machine-readable `reports/metrics.json`.
 - **Communicable:** SQL KPIs, PNG figures, segment profiles, a holdout-only retention opportunity CSV and a standalone Plotly dashboard are exported.
