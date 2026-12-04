@@ -1,6 +1,6 @@
 # Importing real retailer CSV exports
 
-The project now accepts an external retailer dataset when it is mapped to the canonical CSV contract below. The pipeline does not yet connect directly to Shopify, WooCommerce, POS vendors, marketplaces, or ERP APIs; those require source-specific adapters and field mapping.
+The project now accepts an external retailer dataset when it is mapped to the canonical CSV contract below. A read-only WooCommerce REST API importer is available. Shopify, POS vendors, marketplaces and ERP APIs still require their own adapters.
 
 ## Required folder layout
 
@@ -47,6 +47,26 @@ The optional `is_injected_anomaly` column in `orders.csv` is used only by the sy
 - The starter replenishment list flags SKUs at or below their supplied reorder point and suggests a simple target of twice the reorder point. It is a transparent rule, not an optimized demand forecast or purchase order.
 - The current dashboard and report labels assume **EUR**. Convert all financial fields to EUR before import and do not mix currencies. Multi-currency FX normalization and historical exchange-rate storage are not implemented yet.
 - Convert timestamps to one consistent timezone before import. Preserve the original source timezone and currency in your own source metadata; the current canonical fact model does not yet store multi-currency FX history.
+
+## Import directly from WooCommerce
+
+Create a WooCommerce REST API key with **Read** permission only. Set these environment variables in your private shell or secret manager (never commit them):
+
+```bash
+export WOOCOMMERCE_URL="https://your-store.example"
+export WOOCOMMERCE_CONSUMER_KEY="ck_read_only_key"
+export WOOCOMMERCE_CONSUMER_SECRET="cs_read_only_secret"
+export WOOCOMMERCE_CUSTOMER_ID_SALT="a-random-secret-at-least-32-characters-long"
+export WOOCOMMERCE_CURRENCY="EUR"
+# Optional: the exact product meta key used by your store for unit cost
+export WOOCOMMERCE_COST_META_KEY="unit_cost"
+mokooli-import-woocommerce
+python -m mokooli.pipeline --skip-generate
+```
+
+The importer paginates products, customers and orders, normalizes line items, and writes the same canonical CSV bundle used by the ETL. Customer identifiers are HMAC-pseudonymized with the secret salt; names, emails, addresses and phone numbers are never written to the data lake. Guest customers are pseudonymized from their billing email in memory only. The store currency must currently be EUR; the importer refuses other currencies rather than silently mixing amounts. The cost meta key is store-specific and must be verified with the retailer before enabling margin reporting.
+
+The importer is read-only. It does not create or update products, orders, stock, customers, refunds or settings. Start with a small test store and validate field mapping, refunds and stock semantics with the data owner.
 
 ## Run against your own CSV bundle
 
