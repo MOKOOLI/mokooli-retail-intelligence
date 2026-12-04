@@ -35,9 +35,9 @@ The optional `is_injected_anomaly` column in `orders.csv` is used only by the sy
 - Every order must reference an existing customer and at least one line item.
 - Every line item must reference an existing order and product.
 - `order_ts` must be parseable by DuckDB as a timestamp.
-- `quantity` must be positive; prices and line totals cannot be negative.
+- `quantity` must be positive; prices and line totals cannot be negative. The current contract expects line-level `line_total = quantity × unit_price` within a two-cent rounding tolerance; map the effective per-unit price after line discounts into `unit_price`.
 - `discount_pct` must be between 0 and 100.
-- `is_returned` should indicate a fully returned order; current net-sales KPIs exclude the entire order when this flag is true. Partial refunds/returns by line or amount are not modeled yet.
+- `is_returned` should indicate a fully returned order; current net-sales KPIs exclude the entire order when this flag is true. Partial refunds/returns by line or amount are not modeled yet. The KPI `revenue` is net sales after excluding fully returned and cancelled orders, before tax/shipping normalization as mapped by the source.
 - Optional `is_cancelled` defaults to false when absent. Cancelled orders are excluded from sales, cohort and forecasting calculations.
 - Boolean columns should be exported as true/false or 0/1.
 - The current dashboard and report labels assume **EUR**. Convert all financial fields to EUR before import and do not mix currencies. Multi-currency FX normalization and historical exchange-rate storage are not implemented yet.
