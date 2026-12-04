@@ -1,4 +1,4 @@
-"""Translate churn scores into an explainable revenue-at-risk worklist.
+"""Translate churn scores into an explainable score-weighted exposure worklist.
 
 This is a prioritization aid, not a profit or campaign-ROI estimate. The current
 dataset has revenue proxies but no product margin, contact cost, or measured
@@ -34,12 +34,12 @@ def build_opportunities(
     risk_col = f"score_weighted_revenue_{horizon_days}d"
     if scored_customers.empty:
         return pd.DataFrame(columns=[
-            "customer_id", "churn_probability", "risk_band", "value_band",
+            "customer_id", "churn_score", "risk_band", "value_band",
             expected_col, risk_col, "priority_rank", "recommended_action",
         ])
 
     result = scored_customers.copy()
-    numeric = ["avg_order_value", "orders_per_month", "churn_probability"]
+    numeric = ["avg_order_value", "orders_per_month", "churn_score"]
     for column in numeric:
         result[column] = pd.to_numeric(result[column], errors="coerce")
     values = result[numeric].to_numpy(dtype=float)
@@ -47,8 +47,8 @@ def build_opportunities(
         raise ValueError("Retention inputs must contain only finite numeric values")
     if (result["avg_order_value"] < 0).any() or (result["orders_per_month"] < 0).any():
         raise ValueError("Revenue and order-frequency inputs cannot be negative")
-    if not result["churn_probability"].between(0, 1).all():
-        raise ValueError("churn_probability must be between 0 and 1")
+    if not result["churn_score"].between(0, 1).all():
+        raise ValueError("churn_score must be between 0 and 1")
     if result["customer_id"].isna().any() or result["customer_id"].duplicated().any():
         raise ValueError("customer_id must be present and unique within the scored cohort")
 
@@ -56,9 +56,9 @@ def build_opportunities(
     result[expected_col] = (
         result["avg_order_value"] * result["orders_per_month"] * horizon_months
     )
-    result[risk_col] = result[expected_col] * result["churn_probability"]
+    result[risk_col] = result[expected_col] * result["churn_score"]
 
-    probability = result["churn_probability"]
+    probability = result["churn_score"]
     result["risk_band"] = np.select(
         [probability >= 0.70, probability >= 0.40, probability >= 0.20],
         ["High", "Elevated", "Watch"],
@@ -86,7 +86,7 @@ def build_opportunities(
         default="No immediate action",
     )
     result = result.sort_values(
-        [risk_col, "churn_probability"],
+        [risk_col, "churn_score"],
         ascending=False,
         kind="stable",
     ).reset_index(drop=True)
