@@ -93,10 +93,20 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
                 "not calibrated expected loss, profit, campaign uplift, or realized revenue."
             ),
         },
-        "kpis": {"total_revenue": round(float(kp["monthly_kpis"]["revenue"].sum()), 2),
-                 "total_orders": int(kp["monthly_kpis"]["orders"].sum()),
-                 "avg_order_value": round(float(kp["monthly_kpis"]["revenue"].sum()
-                                                / kp["monthly_kpis"]["orders"].sum()), 2)},
+        "kpis": {
+            "net_sales": round(float(kp["monthly_kpis"]["revenue"].sum()), 2),
+            "completed_orders": int(kp["monthly_kpis"]["orders"].sum()),
+            "avg_order_value": round(
+                float(kp["monthly_kpis"]["revenue"].sum() / kp["monthly_kpis"]["orders"].sum()), 2
+            ) if kp["monthly_kpis"]["orders"].sum() else 0.0,
+            "return_rate_pct": round(
+                float(kp["monthly_kpis"]["returned_orders"].sum()
+                      / (kp["monthly_kpis"]["returned_orders"].sum()
+                         + kp["monthly_kpis"]["orders"].sum()) * 100), 2
+            ) if (kp["monthly_kpis"]["returned_orders"].sum()
+                  + kp["monthly_kpis"]["orders"].sum()) else 0.0,
+            "revenue_definition": "Net sales after fully returned and cancelled orders; excludes synthetic anomaly rows.",
+        },
     }
     if figures:
         with T("10. figures & dashboard"):
