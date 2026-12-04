@@ -246,8 +246,8 @@ with s2:
     st.markdown("**Retention opportunity worklist**")
     if not retention.empty:
         cols = [
-            col for col in ["priority_rank", "customer_id", "risk_band", "value_band",
-                            "churn_score", "score_weighted_revenue_90d", "recommended_action"]
+            col for col in ["priority_rank", "customer_id", "segment", "risk_band", "value_band",
+                            "churn_score", "score_weighted_revenue_90d", "recommended_action", "segment_playbook"]
             if col in retention.columns
         ]
         st.dataframe(retention[cols].head(15), use_container_width=True, hide_index=True)
