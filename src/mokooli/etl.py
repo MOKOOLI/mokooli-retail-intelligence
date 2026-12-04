@@ -96,6 +96,13 @@ def run(cfg: Config) -> dict:
         con.execute("PRAGMA threads=4")
         con.execute(f"CREATE TABLE customers AS SELECT * FROM read_csv_auto({_sql_path(raw / 'customers.csv')})")
         con.execute(f"CREATE TABLE products AS SELECT * FROM read_csv_auto({_sql_path(raw / 'products.csv')})")
+        product_columns = {row[1] for row in con.execute("PRAGMA table_info('products')").fetchall()}
+        # Cost and inventory are optional for external feeds. Missing values stay NULL:
+        # never fabricate margins or stock positions for a real retailer.
+        for column, sql_type in (("unit_cost", "DOUBLE"), ("stock_on_hand", "BIGINT"),
+                                 ("reorder_point", "BIGINT")):
+            if column not in product_columns:
+                con.execute(f"ALTER TABLE products ADD COLUMN {column} {sql_type}")
         con.execute(f"CREATE TABLE orders AS SELECT * FROM read_csv_auto({_sql_path(raw / 'orders.csv')})")
         order_columns = {row[1] for row in con.execute("PRAGMA table_info('orders')").fetchall()}
         if "is_injected_anomaly" not in order_columns:
@@ -117,6 +124,8 @@ def run(cfg: Config) -> dict:
             "null_product_ids": "SELECT COUNT(*) FROM products WHERE product_id IS NULL",
             "null_product_categories": "SELECT COUNT(*) FROM products WHERE category IS NULL",
             "invalid_product_prices": "SELECT COUNT(*) FROM products WHERE unit_price IS NULL OR unit_price < 0",
+            "invalid_unit_costs": "SELECT COUNT(*) FROM products WHERE unit_cost IS NOT NULL AND (unit_cost < 0 OR unit_cost > unit_price)",
+            "invalid_inventory_values": "SELECT COUNT(*) FROM products WHERE stock_on_hand IS NOT NULL AND stock_on_hand < 0 OR reorder_point IS NOT NULL AND reorder_point < 0",
             "null_customer_attributes": "SELECT COUNT(*) FROM customers WHERE country IS NULL OR age IS NULL OR acquisition_channel IS NULL OR newsletter IS NULL",
             "null_order_ids": "SELECT COUNT(*) FROM orders WHERE order_id IS NULL",
             "null_order_customer_ids": "SELECT COUNT(*) FROM orders WHERE customer_id IS NULL",
@@ -148,6 +157,8 @@ def run(cfg: Config) -> dict:
                    o.channel, o.discount_pct, o.is_returned, o.is_injected_anomaly, o.is_cancelled,
                    c.country,
                    SUM(i.line_total) AS order_value,
+                   SUM(i.quantity * p.unit_cost) AS cost_of_goods_sold,
+                   SUM(i.quantity * (i.unit_price - p.unit_cost)) AS gross_profit,
                    SUM(i.quantity) AS units,
                    COUNT(*) AS n_lines,
                    COUNT(DISTINCT p.category) AS n_categories,
@@ -160,7 +171,10 @@ def run(cfg: Config) -> dict:
         """)
         con.execute("""
             CREATE TABLE fact_items AS
-            SELECT i.*, p.category, o.is_injected_anomaly, o.is_cancelled, o.is_returned, YEAR(o.order_ts) AS year
+            SELECT i.*, p.category, p.unit_cost,
+                   i.quantity * p.unit_cost AS line_cost,
+                   i.line_total - (i.quantity * p.unit_cost) AS line_gross_profit,
+                   o.is_injected_anomaly, o.is_cancelled, o.is_returned, YEAR(o.order_ts) AS year
             FROM items i
             JOIN products p USING(product_id)
             JOIN orders o USING(order_id)
