@@ -38,7 +38,7 @@ The optional `is_injected_anomaly` column in `orders.csv` is used only by the sy
 - `quantity` must be positive; prices and line totals cannot be negative.
 - `discount_pct` must be between 0 and 100.
 - Boolean columns should be exported as true/false or 0/1.
-- The current reporting examples assume one consistent currency across the entire imported dataset. Do not mix currencies before normalization.
+- The current dashboard and report labels assume **EUR**. Convert all financial fields to EUR before import and do not mix currencies. Multi-currency FX normalization and historical exchange-rate storage are not implemented yet.
 - Convert timestamps to one consistent timezone before import. Preserve the original source timezone and currency in your own source metadata; the current canonical fact model does not yet store multi-currency FX history.
 
 ## Run against your own CSV bundle
