@@ -5,6 +5,7 @@ WITH eligible AS (
 )
 SELECT DATE_TRUNC('month', order_date) AS month,
        COUNT(*) FILTER (WHERE NOT is_returned) AS orders,
+       COUNT(*) FILTER (WHERE is_returned) AS returned_orders,
        COUNT(DISTINCT customer_id) FILTER (WHERE NOT is_returned) AS active_customers,
        ROUND(SUM(order_value) FILTER (WHERE NOT is_returned), 2) AS revenue,
        ROUND(AVG(order_value) FILTER (WHERE NOT is_returned), 2) AS aov,
