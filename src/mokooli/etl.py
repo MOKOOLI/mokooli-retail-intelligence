@@ -157,6 +157,7 @@ def run(cfg: Config) -> dict:
                    o.channel, o.discount_pct, o.is_returned, o.is_injected_anomaly, o.is_cancelled,
                    c.country,
                    SUM(i.line_total) AS order_value,
+                   SUM(i.line_total) FILTER (WHERE p.unit_cost IS NOT NULL) AS costed_revenue,
                    SUM(i.quantity * p.unit_cost) AS cost_of_goods_sold,
                    SUM(i.quantity * (i.unit_price - p.unit_cost)) AS gross_profit,
                    SUM(i.quantity) AS units,
