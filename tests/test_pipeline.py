@@ -77,7 +77,7 @@ class TestEndToEnd(unittest.TestCase):
         opportunities = pd.read_csv(path)
         self.assertEqual(len(opportunities), self.metrics["retention"]["customers_ranked"])
         self.assertEqual(self.metrics["retention"]["cohort"], "held-out evaluation customers only")
-        self.assertIn("revenue_at_risk_90d", opportunities.columns)
+        self.assertIn("score_weighted_revenue_90d", opportunities.columns)
 
     def test_sql_queries_parse(self):
         self.assertIn("cohort_retention", load_queries())
