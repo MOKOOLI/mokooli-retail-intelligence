@@ -34,7 +34,7 @@ def make_features(s: pd.Series, horizon: int = HORIZON) -> pd.DataFrame:
     df = df.dropna()
     base = df["roll_mean_28"]
     for c in [c for c in df.columns if c.startswith(("lag_", "roll_mean"))]:
-        df[f"rel_{c}"] = np.log(df[c] / base)
+        df[f"rel_{c}"] = np.log((df[c] + 1.0) / (base + 1.0))
     return df
 
 
@@ -48,12 +48,16 @@ def forecast(con, test_days: int, seed: int) -> dict:
             f"Not enough usable daily history ({len(df)} rows) for a {test_days}-day holdout"
         )
     X_cols = [c for c in df.columns if c != "y"]
-    target = np.log(df["y"] / df["roll_mean_28"])
+    # +1 keeps zero-sales days finite without pretending they were positive sales.
+    target = np.log((df["y"] + 1.0) / (df["roll_mean_28"] + 1.0))
     tr, te = slice(None, -test_days), slice(-test_days, None)
     model = HistGradientBoostingRegressor(max_iter=600, learning_rate=0.03, min_samples_leaf=10, random_state=seed)
     model.fit(df[X_cols].iloc[tr], target.iloc[tr])
     test = df.iloc[te]
-    pred = np.exp(model.predict(test[X_cols])) * test["roll_mean_28"].to_numpy()
+    pred = np.maximum(
+        0.0,
+        np.exp(model.predict(test[X_cols])) * (test["roll_mean_28"].to_numpy() + 1.0) - 1.0,
+    )
     naive = test["lag_14"].to_numpy()       # seasonal naive with the same 7-day lead (t-14 = same weekday)
     actual = test["y"].to_numpy(dtype=float)
     nonzero = actual > 0
