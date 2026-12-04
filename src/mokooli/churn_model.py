@@ -40,7 +40,20 @@ def build_models(seed: int) -> dict[str, Pipeline]:
 
 
 def train_evaluate(df: pd.DataFrame, seed: int, models_dir) -> dict:
-    X, y = df[NUMERIC + CATEGORICAL], df["churned"]
+    required = set(NUMERIC + CATEGORICAL + ["churned", "customer_id"])
+    missing = sorted(required - set(df.columns))
+    if missing:
+        raise ValueError(f"Churn training data is missing columns: {missing}")
+    if len(df) < 40:
+        raise ValueError("At least 40 customers are required for stratified churn evaluation")
+    y = df["churned"]
+    if y.isna().any() or not set(y.unique()).issubset({0, 1}):
+        raise ValueError("churned labels must be non-null binary values (0/1)")
+    class_counts = y.value_counts()
+    if len(class_counts) != 2 or int(class_counts.min()) < 5:
+        raise ValueError("At least five examples of each churn class are required for 5-fold validation")
+    models_dir.mkdir(parents=True, exist_ok=True)
+    X = df[NUMERIC + CATEGORICAL]
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, stratify=y, random_state=seed)
     cv = StratifiedKFold(5, shuffle=True, random_state=seed)
     results, curves = {}, {}
