@@ -4,7 +4,7 @@ services:
       context: .
     image: mokooli-retail-intelligence:local
     ports:
-      - "${PORT:-8501}:8501"
+      - "127.0.0.1:${PORT:-8501}:8501"
     environment:
       PORT: "8501"
       CUSTOMERS: "${CUSTOMERS:-10000}"
