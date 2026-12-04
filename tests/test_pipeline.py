@@ -98,7 +98,13 @@ class TestEndToEnd(unittest.TestCase):
         self.assertIn("score_weighted_revenue_90d", opportunities.columns)
 
     def test_sql_queries_parse(self):
-        self.assertIn("cohort_retention", load_queries())
+        queries = load_queries()
+        self.assertIn("cohort_retention", queries)
+        self.assertIn("category_affinity", queries)
+        con = etl.connect(self.cfg)
+        affinity = con.execute(queries["category_affinity"]).df()
+        self.assertTrue({"category_a", "category_b", "lift"}.issubset(affinity.columns))
+        self.assertTrue((affinity["lift"] > 0).all())
 
 
 if __name__ == "__main__":
