@@ -49,6 +49,9 @@ def generate(cfg: Config) -> dict[str, pd.DataFrame]:
         "product_id": np.arange(1, cfg.n_products + 1),
         "category": p_cat,
         "unit_price": np.round(base * rng.lognormal(0, 0.45, cfg.n_products), 2),
+        "unit_cost": np.round(base * rng.lognormal(-0.55, 0.18, cfg.n_products), 2),
+        "stock_on_hand": rng.integers(0, 220, cfg.n_products),
+        "reorder_point": rng.integers(20, 65, cfg.n_products),
         "popularity": rng.pareto(1.6, cfg.n_products) + 0.05,
     })
 
