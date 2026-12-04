@@ -92,6 +92,9 @@ class TestEndToEnd(unittest.TestCase):
     def test_retention_worklist_is_exported_from_holdout_only(self):
         path = self.cfg.reports_dir / "retention_opportunities_holdout.csv"
         self.assertTrue(path.is_file())
+        self.assertTrue((self.cfg.reports_dir / "cohort_retention_matrix.csv").is_file())
+        self.assertTrue((self.cfg.reports_dir / "category_affinity.csv").is_file())
+        self.assertTrue((self.cfg.reports_dir / "forecast_holdout.csv").is_file())
         opportunities = pd.read_csv(path)
         self.assertEqual(len(opportunities), self.metrics["retention"]["customers_ranked"])
         self.assertEqual(self.metrics["retention"]["cohort"], "held-out evaluation customers only")
