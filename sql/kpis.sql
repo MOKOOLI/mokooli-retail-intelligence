@@ -1,11 +1,15 @@
 -- name: monthly_kpis
+WITH eligible AS (
+    SELECT * FROM fact_orders
+    WHERE NOT is_injected_anomaly AND NOT is_cancelled
+)
 SELECT DATE_TRUNC('month', order_date) AS month,
-       COUNT(*)                       AS orders,
-       COUNT(DISTINCT customer_id)    AS active_customers,
-       ROUND(SUM(order_value), 2)     AS revenue,
-       ROUND(AVG(order_value), 2)     AS aov,
-       ROUND(AVG(is_returned::INT)*100, 2) AS return_rate_pct
-FROM fact_orders WHERE NOT is_injected_anomaly AND NOT is_cancelled
+       COUNT(*) FILTER (WHERE NOT is_returned) AS orders,
+       COUNT(DISTINCT customer_id) FILTER (WHERE NOT is_returned) AS active_customers,
+       ROUND(SUM(order_value) FILTER (WHERE NOT is_returned), 2) AS revenue,
+       ROUND(AVG(order_value) FILTER (WHERE NOT is_returned), 2) AS aov,
+       ROUND(AVG(is_returned::INT) * 100, 2) AS return_rate_pct
+FROM eligible
 GROUP BY 1 ORDER BY 1;
 
 -- name: category_revenue
