@@ -48,3 +48,12 @@ def test_empty_cohort_returns_valid_schema():
     result = build_opportunities(empty, horizon_days=90)
     assert result.empty
     assert "score_weighted_revenue_90d" in result.columns
+
+
+def test_segment_playbook_is_added_when_segment_is_available():
+    customers = _customers()
+    customers["segment"] = ["Champions", "Loyal", "Slipping", "At Risk"]
+    result = build_opportunities(customers, horizon_days=90, top_n=None)
+    assert "segment_playbook" in result.columns
+    champion = result.loc[result["segment"] == "Champions"].iloc[0]
+    assert champion["segment_playbook"] == "VIP recognition and relationship reinforcement"
