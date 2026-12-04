@@ -74,6 +74,12 @@ def train_evaluate(df: pd.DataFrame, seed: int, models_dir) -> dict:
     p = curves["gradient_boosting"]["proba"]
     top = p >= np.quantile(p, 0.9)
     lift = float(y_te[top].mean() / y_te.mean())
+    # Keep the untouched holdout predictions for offline retention-prioritization analysis.
+    holdout = df.loc[X_te.index, [
+        "customer_id", "avg_order_value", "orders_per_month", "recency_days"
+    ]].copy()
+    holdout["churn_probability"] = p
+
     return {"metrics": results, "curves": curves, "importance": importance, "y_test": y_te,
-            "base_churn_rate": round(float(y.mean()), 4), "top_decile_lift": round(lift, 2),
-            "n_customers": int(len(df))}
+            "holdout": holdout, "base_churn_rate": round(float(y.mean()), 4),
+            "top_decile_lift": round(lift, 2), "n_customers": int(len(df))}
