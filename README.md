@@ -20,6 +20,7 @@ MOKOOLI answers it with a reproducible Python pipeline that generates **120,000 
 | Anomaly detection | Isolation Forest trained on an earlier time period | Suspicious-order ranking on an unseen later period |
 | Data engineering | DuckDB, partitioned Parquet, ZSTD, data-quality gates | Queryable analytical lake with rollback-safe staged publication |
 | Basket intelligence | Category co-occurrence, support, confidence and lift | Cross-sell hypotheses for merchandising teams |
+| Commercial intelligence | Optional unit cost, COGS, gross profit, margin coverage and stock thresholds | Category profitability and replenishment worklists |
 | Executive reporting | SQL KPI layer + interactive Streamlit dashboard | Revenue, customer, product, channel and risk views |
 
 All model metrics are recomputed by the pipeline and written to `reports/metrics.json`. Historical headline scores are intentionally not hard-coded as current performance claims: the validation design has been strengthened, and synthetic-data results must be interpreted as engineering demonstrations rather than evidence of real-world business or model performance.
@@ -101,7 +102,7 @@ After a successful pipeline run, launch the report-backed interactive dashboard:
 streamlit run src/mokooli/dashboard_app.py
 ```
 
-It provides reporting-period filters, revenue and channel views, category and country performance, cohort-retention heatmaps, category basket affinity for cross-sell hypotheses, customer segments, a holdout-only retention worklist, forecast evaluation, anomaly holdout scores, and data-quality/model details. It reads exported report artifacts and does not silently retrain models when opened. Run the pipeline again to refresh the report bundle.
+It provides reporting-period filters, net sales and channel views, category and country performance, gross profit and margin with explicit cost coverage, stock health and replenishment worklists, cohort-retention heatmaps, category basket affinity for cross-sell hypotheses, customer segments, a holdout-only retention worklist, forecast evaluation, anomaly holdout scores, and data-quality/model details. It reads exported report artifacts and does not silently retrain models when opened. Run the pipeline again to refresh the report bundle.
 
 ## Quickstart
 
@@ -136,7 +137,7 @@ pytest -q
 src/mokooli/
 ├── data_generator.py   # deterministic customers, products, orders, order lines
 ├── etl.py              # DuckDB ingestion, quality gates, Parquet partitions
-├── analytics.py        # named SQL queries + retention matrix + category affinity
+├── analytics.py        # named SQL queries + retention matrix + category affinity + commercial KPIs
 ├── features.py         # point-in-time churn features
 ├── churn_model.py      # baseline, boosted model, metrics, importances
 ├── segmentation.py     # RFM + K-Means + silhouette selection
