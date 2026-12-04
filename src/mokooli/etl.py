@@ -103,6 +103,8 @@ def run(cfg: Config) -> dict:
         ):
             if column not in customer_columns:
                 con.execute(f"ALTER TABLE customers ADD COLUMN {column} {sql_type} DEFAULT {default_sql}")
+        con.execute("ALTER TABLE customers ALTER COLUMN age TYPE DOUBLE USING TRY_CAST(age AS DOUBLE)")
+        con.execute("ALTER TABLE customers ALTER COLUMN newsletter TYPE BOOLEAN USING TRY_CAST(newsletter AS BOOLEAN)")
         con.execute(f"CREATE TABLE products AS SELECT * FROM read_csv_auto({_sql_path(raw / 'products.csv')})")
         product_columns = {row[1] for row in con.execute("PRAGMA table_info('products')").fetchall()}
         # Cost and inventory are optional for external feeds. Missing values stay NULL:
@@ -111,6 +113,9 @@ def run(cfg: Config) -> dict:
                                  ("reorder_point", "BIGINT")):
             if column not in product_columns:
                 con.execute(f"ALTER TABLE products ADD COLUMN {column} {sql_type}")
+        con.execute("ALTER TABLE products ALTER COLUMN unit_cost TYPE DOUBLE USING TRY_CAST(unit_cost AS DOUBLE)")
+        con.execute("ALTER TABLE products ALTER COLUMN stock_on_hand TYPE BIGINT USING TRY_CAST(stock_on_hand AS BIGINT)")
+        con.execute("ALTER TABLE products ALTER COLUMN reorder_point TYPE BIGINT USING TRY_CAST(reorder_point AS BIGINT)")
         con.execute(f"CREATE TABLE orders AS SELECT * FROM read_csv_auto({_sql_path(raw / 'orders.csv')})")
         order_columns = {row[1] for row in con.execute("PRAGMA table_info('orders')").fetchall()}
         if "is_injected_anomaly" not in order_columns:
