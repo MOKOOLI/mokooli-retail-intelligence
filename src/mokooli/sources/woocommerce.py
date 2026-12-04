@@ -149,13 +149,15 @@ def import_woocommerce(
     consumer_key: str,
     consumer_secret: str,
     customer_id_salt: str,
-    currency: str = "EUR",
+    currency: str,
     cost_meta_key: str | None = None,
     page_fetcher=None,
 ) -> dict:
     """Fetch WooCommerce entities and atomically publish a canonical raw CSV bundle."""
     if len(customer_id_salt) < 32:
         raise ValueError("Customer ID salt must contain at least 32 characters")
+    if not currency:
+        raise ValueError("Explicitly confirm the WooCommerce store currency before import")
     if currency.upper() != "EUR":
         raise ValueError("This release only accepts EUR stores; convert currency before import")
     parsed = urlparse(base_url)
@@ -165,6 +167,12 @@ def import_woocommerce(
         lambda resource, page: _request_page(base_url, resource, page, consumer_key, consumer_secret)
     )
 
+    backup = cfg.raw_dir.with_name(f".{cfg.raw_dir.name}.woocommerce-backup")
+    if backup.exists() and not cfg.raw_dir.exists():
+        backup.rename(cfg.raw_dir)
+    elif backup.exists():
+        shutil.rmtree(backup)
+
     raw_customers = _fetch_all(fetch_page, "customers")
     raw_products = _fetch_all(fetch_page, "products")
     raw_orders = _fetch_all(fetch_page, "orders")
@@ -172,9 +180,16 @@ def import_woocommerce(
         raise ValueError("WooCommerce returned no orders; refusing to replace the current raw data bundle")
 
     customers: dict[int, dict] = {}
+    email_to_customer: dict[str, int] = {}
     for customer in raw_customers:
-        key = _customer_key("customer", str(customer["id"]), customer_id_salt)
         billing = customer.get("billing") or {}
+        email = (billing.get("email") or "").strip().lower()
+        key = (
+            _customer_key("email", email, customer_id_salt)
+            if email else _customer_key("customer", str(customer["id"]), customer_id_salt)
+        )
+        if email:
+            email_to_customer[email] = key
         customers[key] = _customer_row(key, billing.get("country"), customer.get("date_created"))
 
     products: dict[int, dict] = {}
@@ -187,13 +202,13 @@ def import_woocommerce(
         order_id = int(order["id"])
         source_customer_id = int(order.get("customer_id") or 0)
         billing = order.get("billing") or {}
-        if source_customer_id:
+        email = (billing.get("email") or "").strip().lower()
+        if email:
+            customer_id = email_to_customer.get(email) or _customer_key("email", email, customer_id_salt)
+        elif source_customer_id:
             customer_id = _customer_key("customer", str(source_customer_id), customer_id_salt)
         else:
-            email = (billing.get("email") or "").strip().lower()
-            if not email:
-                raise ValueError(f"Guest order {order_id} has no customer ID or billing email to pseudonymize")
-            customer_id = _customer_key("guest-email", email, customer_id_salt)
+            raise ValueError(f"Guest order {order_id} has no customer ID or billing email to pseudonymize")
         customers.setdefault(
             customer_id,
             _customer_row(customer_id, billing.get("country"), order.get("date_created")),
@@ -321,7 +336,7 @@ def main():
         consumer_key=required["WOOCOMMERCE_CONSUMER_KEY"],
         consumer_secret=required["WOOCOMMERCE_CONSUMER_SECRET"],
         customer_id_salt=required["WOOCOMMERCE_CUSTOMER_ID_SALT"],
-        currency=os.getenv("WOOCOMMERCE_CURRENCY", "EUR"),
+        currency=os.getenv("WOOCOMMERCE_CURRENCY", ""),
         cost_meta_key=os.getenv("WOOCOMMERCE_COST_META_KEY"),
     )
     print(json.dumps(manifest, indent=2))
