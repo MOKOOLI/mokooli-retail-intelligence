@@ -45,7 +45,7 @@ def test_woocommerce_import_pseudonymizes_and_runs_canonical_etl(tmp_path):
     )
     manifest = import_woocommerce(
         cfg, "https://shop.example.test", "ck_read", "cs_secret", "s" * 40,
-        cost_meta_key="_unit_cost", page_fetcher=_page_factory(),
+        currency="EUR", cost_meta_key="_unit_cost", page_fetcher=_page_factory(),
     )
     assert manifest["counts"] == {"customers": 1, "products": 1, "orders": 1, "order_items": 1}
     assert (cfg.raw_dir / "source_manifest.json").is_file()
@@ -72,11 +72,11 @@ def test_woocommerce_refuses_non_eur_and_weak_salt(tmp_path):
     with pytest.raises(ValueError, match="only accepts EUR"):
         import_woocommerce(cfg, "https://shop.example.test", "key", "secret", "x" * 40, currency="USD")
     with pytest.raises(ValueError, match="at least 32"):
-        import_woocommerce(cfg, "https://shop.example.test", "key", "secret", "short")
+        import_woocommerce(cfg, "https://shop.example.test", "key", "secret", "short", currency="EUR")
 
 
 def test_woocommerce_requires_https(tmp_path):
     cfg = Config(data_dir=tmp_path, raw_dir=tmp_path / "raw")
     import pytest
     with pytest.raises(ValueError, match="HTTPS"):
-        import_woocommerce(cfg, "http://shop.example.test", "key", "secret", "x" * 40)
+        import_woocommerce(cfg, "http://shop.example.test", "key", "secret", "x" * 40, currency="EUR")
