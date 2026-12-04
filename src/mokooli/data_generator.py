@@ -124,6 +124,9 @@ def generate(cfg: Config) -> dict[str, pd.DataFrame]:
 
 def write_raw(cfg: Config, tables: dict[str, pd.DataFrame]) -> None:
     cfg.raw_dir.mkdir(parents=True, exist_ok=True)
+    # Remove stale chunks from a previous, larger export before writing the new bundle.
+    for stale_part in cfg.raw_dir.glob("order_items_part*.csv"):
+        stale_part.unlink()
     for name, df in tables.items():
         if name == "order_items":   # largest table -> chunked CSV, mimicking raw landing files
             bounds = np.linspace(0, len(df), 9).astype(int)
