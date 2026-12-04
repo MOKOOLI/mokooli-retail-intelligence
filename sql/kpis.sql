@@ -8,10 +8,11 @@ SELECT DATE_TRUNC('month', order_date) AS month,
        COUNT(*) FILTER (WHERE is_returned) AS returned_orders,
        COUNT(DISTINCT customer_id) FILTER (WHERE NOT is_returned) AS active_customers,
        ROUND(SUM(order_value) FILTER (WHERE NOT is_returned), 2) AS revenue,
+       ROUND(SUM(costed_revenue) FILTER (WHERE NOT is_returned), 2) AS costed_revenue,
        ROUND(SUM(cost_of_goods_sold) FILTER (WHERE NOT is_returned), 2) AS cogs,
        ROUND(SUM(gross_profit) FILTER (WHERE NOT is_returned), 2) AS gross_profit,
        ROUND(100 * SUM(gross_profit) FILTER (WHERE NOT is_returned)
-             / NULLIF(SUM(order_value) FILTER (WHERE NOT is_returned), 0), 2) AS gross_margin_pct,
+             / NULLIF(SUM(costed_revenue) FILTER (WHERE NOT is_returned), 0), 2) AS gross_margin_pct,
        ROUND(AVG(order_value) FILTER (WHERE NOT is_returned), 2) AS aov,
        ROUND(AVG(is_returned::INT) * 100, 2) AS return_rate_pct
 FROM eligible
@@ -80,10 +81,10 @@ LIMIT 100;
 
 -- name: category_profitability
 SELECT category,
-       ROUND(SUM(line_total), 2) AS net_sales,
+       ROUND(SUM(line_total) FILTER (WHERE unit_cost IS NOT NULL), 2) AS costed_net_sales,
        ROUND(SUM(line_cost), 2) AS cogs,
        ROUND(SUM(line_gross_profit), 2) AS gross_profit,
-       ROUND(100 * SUM(line_gross_profit) / NULLIF(SUM(line_total), 0), 2) AS gross_margin_pct,
+       ROUND(100 * SUM(line_gross_profit) / NULLIF(SUM(line_total) FILTER (WHERE unit_cost IS NOT NULL), 0), 2) AS gross_margin_pct,
        COUNT(*) FILTER (WHERE unit_cost IS NOT NULL) AS costed_lines,
        COUNT(*) AS total_lines
 FROM fact_items
