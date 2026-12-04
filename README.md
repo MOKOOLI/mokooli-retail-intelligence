@@ -18,7 +18,7 @@ MOKOOLI answers it with a reproducible Python pipeline that generates **120,000 
 | Segmentation | Log-RFM, standardized K-Means, silhouette comparison | Customer segment assignments and profiles |
 | Revenue forecasting | Seven-day information horizon, detrended features, time-ordered holdout | Forecast vs seasonal-naive evaluation |
 | Anomaly detection | Isolation Forest trained on an earlier time period | Suspicious-order ranking on an unseen later period |
-| Data engineering | DuckDB, partitioned Parquet, ZSTD, data-quality gates | Queryable analytical lake with rollback-safe staged publication |
+| Data engineering | DuckDB, partitioned Parquet, ZSTD, data-quality gates, WooCommerce read-only import | Queryable analytical lake with rollback-safe staged publication and pseudonymous customer keys |
 | Basket intelligence | Category co-occurrence, support, confidence and lift | Cross-sell hypotheses for merchandising teams |
 | Commercial intelligence | Optional unit cost, COGS, gross profit, margin coverage and stock thresholds | Category profitability and replenishment worklists |
 | Executive reporting | SQL KPI layer + interactive Streamlit dashboard | Revenue, customer, product, channel and risk views |
@@ -151,9 +151,13 @@ reports/                # metrics, CSVs, figures, dashboard, retention worklist
 tests/                 # reproducibility, quality, leakage, model tests
 ```
 
+## WooCommerce and real retailer imports
+
+A read-only WooCommerce REST API importer is available through `mokooli-import-woocommerce`. It requires read-only API credentials, a private HMAC salt for customer pseudonymization, and an EUR store currency. See [the real-data import guide](docs/REAL_DATA_IMPORT.md) for setup, privacy behavior and limitations.
+
 ## Real retailer CSV imports
 
-A canonical CSV contract is available for mapped retailer exports. It documents required customer, product, order and order-line fields, schema checks, and the current limitations around currency, timezones and privacy: [Real data import guide](docs/REAL_DATA_IMPORT.md). Direct Shopify, WooCommerce, POS and ERP connectors are not implemented yet.
+A canonical CSV contract is available for mapped retailer exports. It documents required customer, product, order and order-line fields, schema checks, and the current limitations around currency, timezones and privacy: [Real data import guide](docs/REAL_DATA_IMPORT.md). A read-only WooCommerce importer is available; Shopify, POS and ERP connectors remain on the roadmap.
 
 ## Data and privacy
 
