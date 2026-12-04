@@ -81,6 +81,18 @@ The generator injects high-quantity suspicious orders at a known low rate. Isola
 
 ![Anomalies](reports/figures/08_anomalies.png)
 
+## Run with Docker
+
+The demo container generates a reproducible 10,000-customer synthetic dataset on first startup and stores the lake, reports and models in persistent Docker volumes:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:8501`. To change demo size, set `CUSTOMERS=20000` before starting. To use a preloaded canonical real-data bundle instead, set `GENERATE_DEMO_DATA=false` and provision the data volume using the [real-data import guide](docs/REAL_DATA_IMPORT.md).
+
+**Deployment warning:** the current dashboard has no user authentication, tenant isolation or row-level authorization. Keep it local or behind a trusted private network until those controls are implemented. Do not expose it publicly with real customer data.
+
 ## Interactive workspace
 
 After a successful pipeline run, launch the report-backed interactive dashboard:
