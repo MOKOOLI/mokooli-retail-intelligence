@@ -94,7 +94,13 @@ class TestEndToEnd(unittest.TestCase):
         self.assertTrue(path.is_file())
         self.assertTrue((self.cfg.reports_dir / "cohort_retention_matrix.csv").is_file())
         self.assertTrue((self.cfg.reports_dir / "category_affinity.csv").is_file())
+        self.assertTrue((self.cfg.reports_dir / "category_profitability.csv").is_file())
+        self.assertTrue((self.cfg.reports_dir / "inventory_health.csv").is_file())
+        self.assertTrue((self.cfg.reports_dir / "reorder_recommendations.csv").is_file())
         self.assertTrue((self.cfg.reports_dir / "forecast_holdout.csv").is_file())
+        self.assertGreater(self.metrics["profitability"]["cost_coverage_pct"], 0)
+        self.assertIsNotNone(self.metrics["profitability"]["gross_margin_pct"])
+        self.assertGreater(self.metrics["profitability"]["inventory"]["inventory_data_coverage_pct"], 0)
         opportunities = pd.read_csv(path)
         self.assertEqual(len(opportunities), self.metrics["retention"]["customers_ranked"])
         self.assertEqual(self.metrics["retention"]["cohort"], "held-out evaluation customers only")
@@ -104,10 +110,17 @@ class TestEndToEnd(unittest.TestCase):
         queries = load_queries()
         self.assertIn("cohort_retention", queries)
         self.assertIn("category_affinity", queries)
+        self.assertIn("category_profitability", queries)
+        self.assertIn("inventory_health", queries)
+        self.assertIn("reorder_recommendations", queries)
         con = etl.connect(self.cfg)
         affinity = con.execute(queries["category_affinity"]).df()
         self.assertTrue({"category_a", "category_b", "lift"}.issubset(affinity.columns))
         self.assertTrue((affinity["lift"] > 0).all())
+        profitability = con.execute(queries["category_profitability"]).df()
+        self.assertTrue((profitability["gross_margin_pct"].dropna() > -1000).all())
+        inventory = con.execute(queries["inventory_health"]).df().iloc[0]
+        self.assertEqual(int(inventory["tracked_skus"]), self.cfg.n_products)
 
 
 if __name__ == "__main__":
