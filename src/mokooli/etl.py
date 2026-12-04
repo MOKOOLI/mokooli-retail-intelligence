@@ -1,4 +1,4 @@
-"""Safe ETL: validated raw CSVs -> atomically published partitioned Parquet lake.
+"""Safe ETL: validated raw CSVs -> staged, rollback-safe partitioned Parquet lake.
 
 A failed ETL run never deletes or partially overwrites the last successful lake.
 """
@@ -34,6 +34,22 @@ def _required_raw_files(raw: Path) -> list[Path]:
     return required + item_parts
 
 
+def _recover_previous_lake(lake: Path) -> None:
+    """Recover the last complete lake if a process stopped during directory swap."""
+    backups = sorted(
+        lake.parent.glob(f".{lake.name}.backup-*"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    if not lake.exists() and backups:
+        os.replace(backups.pop(0), lake)
+        log.warning("Recovered previous Parquet lake from backup")
+    # Once a valid lake is present, older backup generations are safe to remove.
+    if lake.exists():
+        for backup_path in backups:
+            shutil.rmtree(backup_path, ignore_errors=True)
+
+
 def connect(cfg: Config) -> duckdb.DuckDBPyConnection:
     """Open read-only analytical views over the last successfully published lake."""
     lake = cfg.lake_dir
@@ -65,11 +81,11 @@ def connect(cfg: Config) -> duckdb.DuckDBPyConnection:
 
 
 def run(cfg: Config) -> dict:
-    """Build the lake in a staging directory and atomically publish on success."""
+    """Build the lake in staging; publish only after all quality gates and writes succeed."""
     raw, lake = cfg.raw_dir, cfg.lake_dir
-    _required_raw_files(raw)
     lake.parent.mkdir(parents=True, exist_ok=True)
-
+    _recover_previous_lake(lake)
+    _required_raw_files(raw)
     staging = Path(tempfile.mkdtemp(prefix=f".{lake.name}.staging-", dir=lake.parent))
     backup = lake.parent / f".{lake.name}.backup-{uuid.uuid4().hex}"
     con = None
