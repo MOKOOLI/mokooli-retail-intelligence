@@ -15,6 +15,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from mokooli.uploaded_analytics import build_rfm
+
 st.set_page_config(page_title="MOKOOLI | Retail Intelligence", page_icon="◈", layout="wide")
 
 REQUIRED = {"order_id", "order_date", "customer_id", "product_id", "quantity", "unit_price"}
@@ -161,6 +163,8 @@ monthly = (
     .agg(revenue=("revenue", "sum"), orders=("order_id", "nunique"), customers=("customer_id", "nunique"))
 )
 category = data.groupby("category", as_index=False)["revenue"].sum().sort_values("revenue", ascending=False)
+rfm = build_rfm(data)
+segment_summary = rfm.groupby("segment", as_index=False).agg(customers=("customer_id", "count"), revenue=("monetary", "sum"))
 
 st.markdown("#### Executive overview")
 m1, m2, m3, m4 = st.columns(4)
@@ -231,6 +235,24 @@ for priority, title, evidence, action in signals:
         st.markdown(f"**{title}** · {priority}")
         st.write(evidence)
         st.caption("Suggested next step: " + action)
+
+st.markdown("#### Customer intelligence · RFM")
+st.caption("Behavior-based customer groups calculated from uploaded transactions. Recency is relative to the latest date in this file; this is not a supervised churn prediction.")
+rfm_left, rfm_right = st.columns([1, 1])
+with rfm_left:
+    seg_fig = px.bar(segment_summary, x="customers", y="segment", orientation="h", template="plotly_dark")
+    seg_fig.update_traces(marker_color="#40bfae")
+    seg_fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", yaxis={"categoryorder": "total ascending"})
+    st.plotly_chart(seg_fig, use_container_width=True)
+with rfm_right:
+    st.dataframe(segment_summary.sort_values("customers", ascending=False), use_container_width=True, hide_index=True)
+rfm_export = rfm[["customer_id", "recency_days", "frequency", "monetary", "avg_order_value", "rfm_score", "segment"]]
+st.download_button(
+    "Download customer RFM report",
+    rfm_export.to_csv(index=False).encode("utf-8"),
+    "mokooli_customer_rfm.csv",
+    "text/csv",
+)
 
 st.markdown("#### Data quality & detail")
 st.success(
