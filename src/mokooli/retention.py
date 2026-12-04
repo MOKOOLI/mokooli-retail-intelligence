@@ -85,6 +85,20 @@ def build_opportunities(
         ],
         default="No immediate action",
     )
+    if "segment" in result.columns:
+        playbooks = {
+            "Champions": "VIP recognition and relationship reinforcement",
+            "Loyal": "Loyalty and repeat-purchase reinforcement",
+            "Slipping": "Reactivation and recent-activity follow-up",
+            "Needs Attention": "Personalized re-engagement",
+            "At Risk": "Win-back sequence test",
+            "Hibernating": "Low-cost reactivation experiment",
+            "Lost": "Low-cost reactivation test; avoid expensive outreach",
+        }
+        result["segment_playbook"] = (
+            result["segment"].astype("string").map(playbooks).fillna("Standard lifecycle review")
+        )
+
     result = result.sort_values(
         [risk_col, "churn_score"],
         ascending=False,
