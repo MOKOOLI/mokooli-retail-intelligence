@@ -13,7 +13,7 @@ def _customers():
     })
 
 
-def test_prioritizes_revenue_at_risk_not_probability_alone():
+def test_prioritizes_score_weighted_revenue_exposure():
     result = build_opportunities(_customers(), horizon_days=90, top_n=None)
     assert result.iloc[0]["customer_id"] == 101
     assert result.iloc[0]["risk_band"] == "High"
@@ -29,7 +29,7 @@ def test_horizon_is_reflected_in_output_column_names():
     assert "score_weighted_revenue_60d" in result.columns
 
 
-def test_rejects_probability_outside_unit_interval():
+def test_rejects_score_outside_unit_interval():
     customers = _customers()
     customers.loc[0, "churn_score"] = 1.2
     with pytest.raises(ValueError, match="between 0 and 1"):
