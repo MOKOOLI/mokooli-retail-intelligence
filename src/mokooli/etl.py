@@ -73,7 +73,6 @@ def run(cfg: Config) -> dict:
     staging = Path(tempfile.mkdtemp(prefix=f".{lake.name}.staging-", dir=lake.parent))
     backup = lake.parent / f".{lake.name}.backup-{uuid.uuid4().hex}"
     con = None
-    published = False
     try:
         con = duckdb.connect()
         con.execute("PRAGMA threads=4")
@@ -168,13 +167,12 @@ def run(cfg: Config) -> dict:
             os.replace(lake, backup)
         try:
             os.replace(staging, lake)
-            published = True
         except Exception:
             if backup.exists() and not lake.exists():
                 os.replace(backup, lake)
             raise
         if backup.exists():
-            shutil.rmtree(backup)
+            shutil.rmtree(backup, ignore_errors=True)
         log.info("ETL published successfully: %s", stats)
         return stats
     finally:
