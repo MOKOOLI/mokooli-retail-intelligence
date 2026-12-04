@@ -7,7 +7,9 @@ from mokooli.config import Config
 from mokooli.etl import connect, run
 
 
-def _raw_fixture(root: Path, duplicate_order_ids: bool = False) -> Config:
+def _raw_fixture(
+    root: Path, duplicate_order_ids: bool = False, include_synthetic_label: bool = True
+) -> Config:
     raw = root / "raw"
     raw.mkdir(parents=True)
     pd.DataFrame({
@@ -25,16 +27,18 @@ def _raw_fixture(root: Path, duplicate_order_ids: bool = False) -> Config:
         "unit_price": [10.0],
     }).to_csv(raw / "products.csv", index=False)
     order_ids = [1, 1] if duplicate_order_ids else [1]
-    pd.DataFrame({
+    order_data = {
         "order_id": order_ids,
         "customer_id": [1] * len(order_ids),
         "order_ts": ["2024-01-02 10:00:00"] * len(order_ids),
         "channel": ["web"] * len(order_ids),
         "discount_pct": [0] * len(order_ids),
         "is_returned": [False] * len(order_ids),
-        "is_injected_anomaly": [False] * len(order_ids),
         "n_items": [1] * len(order_ids),
-    }).to_csv(raw / "orders.csv", index=False)
+    }
+    if include_synthetic_label:
+        order_data["is_injected_anomaly"] = [False] * len(order_ids)
+    pd.DataFrame(order_data).to_csv(raw / "orders.csv", index=False)
     pd.DataFrame({
         "order_id": [1],
         "product_id": [1],
@@ -132,3 +136,15 @@ def test_etl_recovers_backup_after_interrupted_directory_swap(tmp_path):
 
     assert (lake / "keep-me.txt").read_text() == "last successful generation"
     assert not backup.exists()
+
+
+def test_real_retail_import_without_synthetic_label_defaults_to_false(tmp_path):
+    cfg = _raw_fixture(tmp_path, include_synthetic_label=False)
+    run(cfg)
+    con = connect(cfg)
+    try:
+        assert con.execute(
+            "SELECT COUNT(*) FROM fact_orders WHERE is_injected_anomaly"
+        ).fetchone()[0] == 0
+    finally:
+        con.close()
