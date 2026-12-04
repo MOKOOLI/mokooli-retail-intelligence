@@ -125,7 +125,9 @@ def anomaly_plot(an: dict, out):
     d = df.assign(kind=np.where(df["label"] == 1, "Injected anomaly", "Normal order"))
     sns.histplot(data=d, x="anomaly_score", hue="kind", bins=120, stat="density", common_norm=False,
                  palette={"Normal order": PALETTE[2], "Injected anomaly": PALETTE[5]}, ax=ax, element="step")
-    ax.set(title=f"Isolation Forest scores - precision@k = {an['metrics']['precision_at_k']:.1%}",
+    precision = an["metrics"].get("precision_at_k")
+    title_metric = f"precision@k = {precision:.1%}" if precision is not None else "no labeled anomalies in holdout"
+    ax.set(title=f"Isolation Forest scores - {title_metric}",
            xlabel="Anomaly score (higher = more suspicious)")
     _save(fig, out / "08_anomalies.png")
 
