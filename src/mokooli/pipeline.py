@@ -56,8 +56,14 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
     with T("8. anomaly detection"):
         an = anomaly.detect(con, cfg.seed)
     with T("9. retention prioritization (holdout analysis)"):
+        holdout_with_segments = ch["holdout"].merge(
+            seg["assignments"][["customer_id", "segment"]],
+            on="customer_id",
+            how="left",
+            validate="one_to_one",
+        )
         retention_candidates = retention.build_opportunities(
-            ch["holdout"], horizon_days=cfg.churn_horizon_days
+            holdout_with_segments, horizon_days=cfg.churn_horizon_days
         )
 
     metrics = {
