@@ -78,7 +78,7 @@ def train_evaluate(df: pd.DataFrame, seed: int, models_dir) -> dict:
     holdout = df.loc[X_te.index, [
         "customer_id", "avg_order_value", "orders_per_month", "recency_days"
     ]].copy()
-    holdout["churn_probability"] = p
+    holdout["churn_score"] = p
 
     return {"metrics": results, "curves": curves, "importance": importance, "y_test": y_te,
             "holdout": holdout, "base_churn_rate": round(float(y.mean()), 4),
