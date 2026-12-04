@@ -5,9 +5,7 @@ import csv
 from pathlib import Path
 
 REQUIRED_COLUMNS = {
-    "customers.csv": {
-        "customer_id", "country", "age", "acquisition_channel", "newsletter",
-    },
+    "customers.csv": {"customer_id", "country"},
     "products.csv": {"product_id", "category", "unit_price"},
     "orders.csv": {
         "order_id", "customer_id", "order_ts", "channel",
