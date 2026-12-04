@@ -89,7 +89,7 @@ The demo container generates a reproducible 10,000-customer synthetic dataset on
 docker compose up --build
 ```
 
-Open `http://localhost:8501`. The data is generated only when the persistent report volume is empty. To change demo size after first startup, remove the Compose volumes with `docker compose down -v`, then start again with `CUSTOMERS=20000`. The Compose profile is demo-oriented; for a real retailer dataset, follow the [real-data import guide](docs/REAL_DATA_IMPORT.md) and configure a private persistent data volume.
+Open `http://localhost:8501`. Docker Compose binds the dashboard to localhost only by default. The data is generated only when the persistent report volume is empty. To change demo size after first startup, remove the Compose volumes with `docker compose down -v`, then start again with `CUSTOMERS=20000`. The Compose profile is demo-oriented; for a real retailer dataset, follow the [real-data import guide](docs/REAL_DATA_IMPORT.md) and configure a private persistent data volume.
 
 **Deployment warning:** the current dashboard has no user authentication, tenant isolation or row-level authorization. Keep it local or behind a trusted private network until those controls are implemented. Do not expose it publicly with real customer data.
 
