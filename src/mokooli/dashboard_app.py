@@ -95,7 +95,17 @@ st.sidebar.title("Control center")
 st.sidebar.caption("Report-backed analytics workspace")
 st.sidebar.success("Latest report bundle loaded")
 st.sidebar.caption(f"Pipeline runtime: {sum(metrics.get('runtime_seconds', {}).values()):,.1f}s")
-st.sidebar.caption("Dataset: reproducible synthetic retail data")
+source_info = metrics.get("data_source", {})
+source_name = source_info.get("source", "unknown")
+source_label = {
+    "synthetic_benchmark": "Synthetic benchmark",
+    "canonical_csv_import": "Canonical CSV import",
+    "woocommerce": "WooCommerce store",
+}.get(source_name, source_name.replace("_", " ").title())
+st.sidebar.caption(f"Data source: {source_label}")
+if source_info.get("store_host"):
+    st.sidebar.caption(f"Store: {source_info['store_host']}")
+st.sidebar.caption(f"Currency: {source_info.get('currency', 'Unspecified')}")
 
 if "month" in monthly:
     monthly["month"] = pd.to_datetime(monthly["month"])
