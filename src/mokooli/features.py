@@ -18,7 +18,7 @@ def churn_dataset(con, cutoff: str, horizon_days: int, active_window_days: int =
 
     q = f"""
     WITH hist AS (
-        SELECT * FROM fact_orders WHERE order_date < DATE '{cutoff}' AND NOT is_injected_anomaly AND NOT is_cancelled
+        SELECT * FROM fact_orders WHERE order_date < DATE '{cutoff}' AND NOT is_injected_anomaly AND NOT is_cancelled AND NOT is_returned
     ), feats AS (
         SELECT customer_id,
             DATE_DIFF('day', MAX(order_date), DATE '{cutoff}')            AS recency_days,
@@ -41,7 +41,7 @@ def churn_dataset(con, cutoff: str, horizon_days: int, active_window_days: int =
     ), future AS (
         SELECT DISTINCT customer_id FROM fact_orders
         WHERE order_date >= DATE '{cutoff}' AND order_date < DATE '{cutoff}' + INTERVAL {horizon_days} DAY
-          AND NOT is_injected_anomaly AND NOT is_cancelled
+          AND NOT is_injected_anomaly AND NOT is_cancelled AND NOT is_returned
     )
     SELECT f.*, c.country, c.age, c.acquisition_channel, c.newsletter::INT AS newsletter,
            (fu.customer_id IS NULL)::INT AS churned
