@@ -124,6 +124,10 @@ def generate(cfg: Config) -> dict[str, pd.DataFrame]:
 
 def write_raw(cfg: Config, tables: dict[str, pd.DataFrame]) -> None:
     cfg.raw_dir.mkdir(parents=True, exist_ok=True)
+    # A newly generated bundle must not inherit provenance from an older external import.
+    manifest = cfg.raw_dir / "source_manifest.json"
+    if manifest.exists():
+        manifest.unlink()
     # Remove stale chunks from a previous, larger export before writing the new bundle.
     for stale_part in cfg.raw_dir.glob("order_items_part*.csv"):
         stale_part.unlink()
