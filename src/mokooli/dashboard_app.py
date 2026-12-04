@@ -68,6 +68,7 @@ categories = load_csv("category_revenue.csv")
 countries = load_csv("country_revenue.csv")
 channels = load_csv("channel_mix.csv")
 affinity = load_csv("category_affinity.csv")
+cohorts = load_csv("cohort_retention_matrix.csv")
 segments = load_csv("segment_profiles.csv")
 retention = load_csv("retention_opportunities_holdout.csv")
 churn = load_csv("churn_holdout_scores.csv")
@@ -174,6 +175,28 @@ with c2:
         fig.update_traces(marker_color="#21a68a")
         fig.update_layout(height=380, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
         st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+st.subheader("Customer lifecycle · Cohort retention")
+if not cohorts.empty:
+    cohort_label = cohorts.columns[0]
+    period_cols = [column for column in cohorts.columns if column != cohort_label]
+    cohort_long = cohorts.melt(
+        id_vars=[cohort_label], value_vars=period_cols,
+        var_name="Months since first order", value_name="Retention",
+    )
+    cohort_long["Retention"] = pd.to_numeric(cohort_long["Retention"], errors="coerce")
+    cohort_long = cohort_long.dropna(subset=["Retention"])
+    fig = px.density_heatmap(
+        cohort_long, x="Months since first order", y=cohort_label, z="Retention",
+        histfunc="avg", color_continuous_scale="Teal",
+        labels={cohort_label: "Acquisition cohort", "Retention": "Retention rate"},
+    )
+    fig.update_layout(height=430, template="plotly_dark", margin=dict(l=8, r=8, t=12, b=8))
+    st.plotly_chart(fig, use_container_width=True)
+    st.caption("Retention is the share of each acquisition cohort that placed another order in each subsequent month.")
+else:
+    st.info("Cohort retention matrix is not available.")
 
 st.divider()
 st.subheader("Basket intelligence · Cross-sell opportunities")
