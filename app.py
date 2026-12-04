@@ -44,7 +44,6 @@ def validate_orders(frame):
     if df[["quantity", "unit_price"]].isna().any().any(): errors.append("Non-numeric quantity or unit_price values found.")
     if (df["quantity"].dropna() <= 0).any(): errors.append("quantity must be greater than zero.")
     if (df["unit_price"].dropna() < 0).any(): errors.append("unit_price cannot be negative.")
-    if df["order_id"].duplicated().any(): errors.append("Duplicate order_id values found; use one row per order line with unique line IDs or aggregate orders.")
     if errors: return df, errors
     df["revenue"] = df["quantity"] * df["unit_price"]
     for col, default in (("category", "Uncategorized"), ("country", "Unknown")):
