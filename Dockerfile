@@ -18,6 +18,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY sql ./sql
 COPY docs ./docs
+COPY .streamlit ./.streamlit
 
 RUN python -m pip install --upgrade pip \
     && python -m pip install .
