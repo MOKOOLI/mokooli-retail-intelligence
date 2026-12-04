@@ -77,6 +77,16 @@ The generator injects high-quantity suspicious orders at a known low rate. Isola
 
 ![Anomalies](reports/figures/08_anomalies.png)
 
+## Interactive workspace
+
+After a successful pipeline run, launch the report-backed interactive dashboard:
+
+```bash
+streamlit run src/mokooli/dashboard_app.py
+```
+
+It provides reporting-period filters, revenue and channel views, category and country performance, customer segments, a holdout-only retention worklist, forecast evaluation, anomaly holdout scores, and data-quality/model details. It reads exported report artifacts and does not silently retrain models when opened. Run the pipeline again to refresh the report bundle.
+
 ## Quickstart
 
 Requires Python 3.11+.
@@ -89,6 +99,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 python -m mokooli.pipeline
 open reports/dashboard.html
+streamlit run src/mokooli/dashboard_app.py
 ```
 
 The default run is intentionally substantial. For a fast demo:
