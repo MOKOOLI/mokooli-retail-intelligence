@@ -43,6 +43,10 @@ def create_invitation(
     membership: WorkspaceMembership = authorized.membership
     require_member_management(membership, workspace_id=membership.workspace_id)
     normalized_email = normalize_email(email)
+    try:
+        role = WorkspaceRole(role)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Only Admin, Analyst, and Viewer roles can be invited.") from exc
     if role not in INVITABLE_ROLES:
         raise ValueError("Only Admin, Analyst, and Viewer roles can be invited.")
 
