@@ -12,6 +12,7 @@ import pandas as pd
 from . import analytics, anomaly, churn_model, data_generator, etl, forecasting, segmentation, viz
 from .config import Config
 from .features import churn_dataset
+from .insights import build_insights
 
 log = logging.getLogger("mokooli")
 
@@ -71,6 +72,8 @@ def run(cfg: Config, generate: bool = True, figures: bool = True) -> dict:
                  "avg_order_value": round(float(kp["monthly_kpis"]["revenue"].sum()
                                                 / kp["monthly_kpis"]["orders"].sum()), 2)},
     }
+    # Recommendations are derived only from measured metrics and are exported with the report.
+    metrics["business_insights"] = build_insights(metrics)
     if figures:
         with T("9. figures & dashboard"):
             out = cfg.figures_dir
@@ -101,7 +104,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s", datefmt="%H:%M:%S")
     cfg = replace(Config(), n_customers=a.customers, seed=a.seed)
     m = run(cfg, generate=not a.skip_generate, figures=not a.no_figures)
-    print(json.dumps({k: m[k] for k in ("kpis", "forecast", "anomaly")}, indent=2))
+    print(json.dumps({k: m[k] for k in ("kpis", "forecast", "anomaly", "business_insights")}, indent=2))
 
 
 if __name__ == "__main__":
