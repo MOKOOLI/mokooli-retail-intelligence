@@ -54,13 +54,15 @@ if oidc_config is not None:
             '<div class="hero-copy">Authentication is handled by your configured OpenID Connect provider.</div></div>',
             unsafe_allow_html=True,
         )
-        st.button("Sign in securely", on_click=st.login, type="primary")
+        if st.button("Sign in securely", type="primary"):
+            st.login()
         st.stop()
     try:
         authenticated_principal = principal_from_streamlit_user(st.user, oidc_config)
     except OIDCConfigurationError:
         st.error("Your identity session could not be verified. Please sign out and try again.")
-        st.button("Sign out", on_click=st.logout)
+        if st.button("Sign out"):
+            st.logout()
         st.stop()
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -290,7 +292,8 @@ with st.sidebar:
     st.markdown('<div class="eyebrow">WORKSPACE</div>', unsafe_allow_html=True)
     if oidc_config is not None:
         st.caption(f"Signed in · {authenticated_principal.display_name or authenticated_principal.email or authenticated_principal.subject}")
-        st.button("Sign out", on_click=st.logout, use_container_width=True)
+        if st.button("Sign out", use_container_width=True):
+            st.logout()
         st.info("Identity verified. Tenant membership and persistent workspace storage are not yet enabled; only synthetic demo data is available.")
         source_mode = "Demo environment"
     else:
