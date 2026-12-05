@@ -2,8 +2,9 @@
 
 Run with: streamlit run app.py
 
-This remains a single-user pilot. Authentication, tenant isolation, persistent
-storage and live integrations are not enabled in this interface.
+This remains a single-user pilot. Optional OIDC sign-in can verify identity,
+but tenant isolation, persistent workspace storage and live integrations are
+not enabled in this interface.
 """
 from __future__ import annotations
 
