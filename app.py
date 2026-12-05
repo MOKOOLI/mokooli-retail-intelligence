@@ -2,7 +2,7 @@
 
 Run with: streamlit run app.py
 
-This remains a single-user pilot. Optional OIDC sign-in can verify identity,
+This remains a single-user pilot. Optional Google OIDC sign-in can verify identity,
 but tenant isolation, persistent workspace storage and live integrations are
 not enabled in this interface.
 """
@@ -41,7 +41,7 @@ st.set_page_config(
 try:
     oidc_config = load_oidc_config(st.secrets)
 except OIDCConfigurationError as exc:
-    st.error("Authentication is configured incorrectly. Access is blocked until the OIDC settings are fixed.")
+    st.error("Google sign-in is configured incorrectly. Access is blocked until the Google OIDC secrets are fixed.")
     st.caption(str(exc))
     st.stop()
 
@@ -51,16 +51,16 @@ if oidc_config is not None:
         st.markdown(
             '<div class="hero"><div class="eyebrow">SECURE WORKSPACE ACCESS</div>'
             '<div class="hero-title">Sign in to MOKOOLI Retail Intelligence.</div>'
-            '<div class="hero-copy">Authentication is handled by your configured OpenID Connect provider.</div></div>',
+            '<div class="hero-copy">Secure authentication powered by Google.</div></div>',
             unsafe_allow_html=True,
         )
-        if st.button("Sign in securely", type="primary"):
+        if st.button("Continue with Google", type="primary"):
             st.login()
         st.stop()
     try:
         authenticated_principal = principal_from_streamlit_user(st.user, oidc_config)
     except OIDCConfigurationError:
-        st.error("Your identity session could not be verified. Please sign out and try again.")
+        st.error("Your Google identity session could not be verified. Please sign out and try again.")
         if st.button("Sign out"):
             st.logout()
         st.stop()
@@ -608,7 +608,7 @@ with workspace_tab:
 st.markdown(
     '<div class="footer-note">* Gross sales in this pilot means gross line revenue calculated as quantity × unit price; it is not accounting net revenue and does not net refunds or discounts. '
     'Currency is a display label only and no FX conversion is applied. Demo data is synthetic. '
-    'This pilot has no login or active tenant workflows; uploaded analysis data is not persisted, live connectors are not enabled, and no production ML scoring is claimed. '
+    'Google OIDC identity verification is optional until configured; tenant workflows and persistent customer data are not yet enabled. uploaded analysis data is not persisted, live connectors are not enabled, and no production ML scoring is claimed. '
     'Do not upload sensitive personal or payment-card data.</div>',
     unsafe_allow_html=True,
 )
