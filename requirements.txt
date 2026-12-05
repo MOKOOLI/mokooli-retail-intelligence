@@ -1,2 +1,2 @@
 -e .
-streamlit[auth]>=1.42
+streamlit[auth]>=1.66.0
