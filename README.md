@@ -178,3 +178,8 @@ Python, NumPy, pandas, DuckDB, Apache Parquet, scikit-learn, matplotlib, seaborn
 ## Author
 
 **MOKOOLI** | Data Analytics · Machine Learning · Python · Big Data
+
+
+## SaaS productization roadmap
+
+The staged product plan covers secure multi-workspace tenancy, role-based access, reliable read-only commerce connectors, commercial decision workflows, and a tenant-scoped AI assistant. It also defines explicit security gates before real retailer data can be hosted: [SaaS Product Blueprint](docs/SAAS_PRODUCT_BLUEPRINT.md).
