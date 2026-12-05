@@ -42,3 +42,41 @@ This is the application policy baseline. The database policy and service layer m
 - Enforce last-owner protection and audited owner transfer.
 - Add integration tests against PostgreSQL using two tenants and the actual non-owner runtime role, covering read/write/export/background jobs and guessed resource IDs.
 - Add rate limiting, session expiry/revocation policy, CSRF/state verification via the OIDC library, and operational monitoring before production.
+
+
+## Streamlit OIDC session adapter
+
+The app now has an optional, fail-closed adapter for Streamlit's built-in OIDC
+session. When all provider settings are present, unauthenticated visitors see
+only the sign-in screen; a partially configured provider blocks access rather
+than silently reverting to the public pilot. Authenticated users are limited
+to synthetic demo data until a database-backed workspace membership and
+tenant-aware repository flow is activated.
+
+Configure a Streamlit secrets file on the Render service (use Render Secret
+Files; do not commit it). Example:
+
+```toml
+[auth]
+redirect_uri = "https://YOUR-RENDER-HOST/oauth2callback"
+cookie_secret = "GENERATE-A-LONG-RANDOM-SECRET"
+client_id = "YOUR-OIDC-CLIENT-ID"
+client_secret = "YOUR-OIDC-CLIENT-SECRET"
+server_metadata_url = "https://YOUR-IDENTITY-PROVIDER/.well-known/openid-configuration"
+
+[app]
+oidc_issuer = "https://YOUR-IDENTITY-PROVIDER"
+```
+
+Register the exact redirect URI with the identity provider. The `client_id`
+is also the expected OIDC audience. Streamlit's OIDC implementation owns
+discovery, state/nonce handling, token validation and its signed session;
+the application adapter checks issuer, audience and subject before creating
+an application principal. Provider-specific setup is intentionally not
+invented or enabled until the provider and its credentials are supplied.
+
+The current service does not yet provision a first Owner or resolve workspace
+memberships in the UI. Therefore, enabling OIDC does not enable customer data
+access: signed-in users remain in synthetic demo mode. Do not remove this gate
+until first-owner provisioning, membership lookup, RLS integration tests,
+tenant-scoped data persistence and invitation delivery are complete.
