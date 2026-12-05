@@ -17,7 +17,7 @@ The reusable `validate_invitation_acceptance` function validates claims and stat
 
 - Invitations cannot grant the Owner role.
 - `ensure_last_owner_preserved` provides a fail-closed application check.
-- Migration 002 adds a database trigger that serializes owner demotion/suspension/deletion on the workspace row and rejects removal of the final active owner.
+- Migration 002 adds a database trigger that serializes owner demotion/suspension/deletion on the workspace row and rejects removal of the final active owner. Foreign-key cascade deletes caused by deleting a workspace are explicitly allowed through the trigger; ordinary direct removal of the final active owner remains blocked.
 - Workspace deletion and owner transfer must be separate, audited workflows. Provision at least one replacement owner before transfer.
 - The trigger function must be owned by a controlled migration/security role. Review function ownership and FORCE RLS behavior on the target PostgreSQL provider before deployment.
 
