@@ -18,4 +18,8 @@ def test_workspace_capabilities_are_not_misrepresented_as_live():
     statuses = workspace_capability_status()
     assert len(statuses) == 5
     assert all(item["Status"] == "Not connected" for item in statuses)
+    connected = workspace_capability_status(database_connected=True)
+    database = next(item for item in connected if item["Capability"] == "Workspace membership database")
+    assert database["Status"] == "Connected"
+    assert "not yet wired" in database["Detail"]
     assert any("email delivery" in item["Detail"] for item in statuses)
