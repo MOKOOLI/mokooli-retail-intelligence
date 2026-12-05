@@ -17,7 +17,7 @@ def valid_secrets():
             "cookie_secret": "long-random-cookie-secret",
             "client_id": "retail-client",
             "client_secret": "provider-secret",
-            "server_metadata_url": "https://issuer.example/.well-known/openid-configuration",
+            "server_metadata_url": "https://accounts.google.com/.well-known/openid-configuration",
         },
     }
 
@@ -92,3 +92,10 @@ def test_expired_or_future_issued_identity_tokens_are_rejected():
         user = SimpleNamespace(is_logged_in=True, to_dict=lambda claims=claims: claims)
         with pytest.raises(OIDCConfigurationError, match="token"):
             principal_from_streamlit_user(user, config, now=1000)
+
+
+def test_non_google_discovery_endpoint_is_rejected():
+    config = valid_secrets()
+    config["auth"]["server_metadata_url"] = "https://attacker.example/.well-known/openid-configuration"
+    with pytest.raises(OIDCConfigurationError, match="official"):
+        load_oidc_config(config)
