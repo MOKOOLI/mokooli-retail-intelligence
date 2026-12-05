@@ -19,6 +19,7 @@ import streamlit as st
 
 from mokooli.uploaded_analytics import build_rfm
 from mokooli.uploaded_insights import build_uploaded_insights
+from mokooli.filters import filter_order_lines
 from mokooli.workspace_overview import build_role_matrix, workspace_capability_status
 
 st.set_page_config(
@@ -316,14 +317,24 @@ with st.sidebar:
         max_value=max_day,
         label_visibility="collapsed",
     )
+    category_options = sorted(data["category"].dropna().astype(str).unique().tolist())
+    country_options = sorted(data["country"].dropna().astype(str).unique().tolist())
+    selected_categories = st.multiselect("Categories", category_options, default=category_options)
+    selected_countries = st.multiselect("Countries", country_options, default=country_options)
 if isinstance(date_range, tuple) and len(date_range) == 2:
     start_day, end_day = date_range
+elif isinstance(date_range, date):
+    start_day = end_day = date_range
 else:
     start_day, end_day = min_day, max_day
 
-filtered = data.loc[
-    data["order_date"].dt.date.between(start_day, end_day)
-].copy()
+filtered = filter_order_lines(
+    data,
+    start_day,
+    end_day,
+    categories=selected_categories,
+    countries=selected_countries,
+)
 if filtered.empty:
     st.warning("No transactions are available in the selected date range. Adjust the analysis period.")
     st.stop()
@@ -376,7 +387,7 @@ overview_tab, insights_tab, customers_tab, data_tab, workspace_tab = st.tabs(
 with overview_tab:
     section_heading("Executive performance", "The commercial pulse of the selected reporting period.")
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Net sales*", money(revenue, currency), help="Calculated as quantity multiplied by unit price; excludes refunds unless represented in source data.")
+    k1.metric("Gross sales*", money(revenue, currency), help="Gross line revenue calculated as quantity multiplied by unit price; refunds and discounts are not netted unless already represented in source data.")
     k2.metric("Orders", f"{orders:,}")
     k3.metric("Average order value", money(aov, currency))
     k4.metric("Active customers", f"{customers:,}", f"{repeat_share:.1%} multi-order customers")
@@ -536,7 +547,7 @@ with workspace_tab:
     st.info("Next activation gates: configure a trusted OIDC provider, wire PostgreSQL membership and invitation repositories, configure transactional email, apply reviewed migrations, then add real audit writes and cross-tenant integration tests.")
 
 st.markdown(
-    '<div class="footer-note">* Net sales in this pilot means gross line revenue calculated as quantity × unit price; it is not accounting net revenue. '
+    '<div class="footer-note">* Gross sales in this pilot means gross line revenue calculated as quantity × unit price; it is not accounting net revenue and does not net refunds or discounts. '
     'Currency is a display label only and no FX conversion is applied. Demo data is synthetic. '
     'This pilot has no login, tenant isolation, persistence, live integrations or production ML scoring. '
     'Do not upload sensitive personal or payment-card data.</div>',
