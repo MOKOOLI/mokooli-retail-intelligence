@@ -55,6 +55,7 @@ def hash_invitation_token(token: str) -> str:
 def validate_invitation_acceptance(
     *,
     principal: IdentityPrincipal,
+    workspace_id: str,
     invitation_email: str,
     invitation_role: WorkspaceRole,
     invitation_status: str,
@@ -62,6 +63,8 @@ def validate_invitation_acceptance(
     now: datetime | None = None,
 ) -> WorkspaceMembership:
     """Validate verified-email binding and expiry before a DB transaction accepts."""
+    if not workspace_id.strip():
+        raise ValueError("A trusted workspace identifier is required.")
     if not principal.email or not principal.email_verified:
         raise AccessDenied("A verified email address is required to accept an invitation.")
     if normalize_email(principal.email) != normalize_email(invitation_email):
@@ -74,7 +77,7 @@ def validate_invitation_acceptance(
     if invitation_role not in INVITABLE_ROLES:
         raise AccessDenied("This role cannot be assigned through an invitation.")
     return WorkspaceMembership(
-        workspace_id="",
+        workspace_id=workspace_id,
         user_id=principal.subject,
         role=invitation_role,
         status="active",
