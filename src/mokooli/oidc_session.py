@@ -30,20 +30,21 @@ def load_oidc_config(secrets: Mapping[str, Any]) -> OIDCConfig | None:
     silently to the unauthenticated pilot.
     """
     auth = secrets.get("auth")
-    app = secrets.get("app")
     auth = auth if isinstance(auth, Mapping) else {}
-    app = app if isinstance(app, Mapping) else {}
 
     auth_keys = ("redirect_uri", "cookie_secret", "client_id", "client_secret", "server_metadata_url")
     present = [key for key in auth_keys if auth.get(key)]
-    issuer = app.get("oidc_issuer")
-    if not present and not issuer:
+    issuer = "https://accounts.google.com"
+    if not present:
         return None
     missing = [key for key in auth_keys if not auth.get(key)]
-    if missing or not isinstance(issuer, str) or not issuer.strip():
+    if missing:
         raise OIDCConfigurationError(
-            "OIDC configuration is incomplete. Configure all [auth] values and app.oidc_issuer."
+            "Google sign-in configuration is incomplete. Configure redirect_uri, cookie_secret, client_id and client_secret in [auth]."
         )
+    metadata_url = auth.get("server_metadata_url")
+    if metadata_url != "https://accounts.google.com/.well-known/openid-configuration":
+        raise OIDCConfigurationError("Google OIDC discovery URL must use the official accounts.google.com endpoint.")
     audience = auth["client_id"]
     if not isinstance(audience, str) or not audience.strip():
         raise OIDCConfigurationError("OIDC client_id must be a non-empty string.")
