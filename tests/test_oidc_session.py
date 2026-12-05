@@ -19,7 +19,6 @@ def valid_secrets():
             "client_secret": "provider-secret",
             "server_metadata_url": "https://issuer.example/.well-known/openid-configuration",
         },
-        "app": {"oidc_issuer": "https://issuer.example"},
     }
 
 
@@ -34,7 +33,7 @@ def test_partial_oidc_configuration_fails_closed():
 
 def test_complete_oidc_configuration_returns_non_secret_settings():
     config = load_oidc_config(valid_secrets())
-    assert config == OIDCConfig(issuer="https://issuer.example", audience="retail-client")
+    assert config == OIDCConfig(issuer="https://accounts.google.com", audience="retail-client")
     assert not hasattr(config, "client_secret")
 
 
@@ -43,7 +42,7 @@ def test_authenticated_streamlit_claims_become_principal():
         is_logged_in=True,
         to_dict=lambda: {
             "sub": "issuer|user-1",
-            "iss": "https://issuer.example",
+            "iss": "https://accounts.google.com",
             "aud": "retail-client",
             "email": "Person@example.com",
             "email_verified": True,
@@ -53,7 +52,7 @@ def test_authenticated_streamlit_claims_become_principal():
         },
     )
     principal = principal_from_streamlit_user(
-        user, OIDCConfig("https://issuer.example", "retail-client"), now=1000
+        user, OIDCConfig("https://accounts.google.com", "retail-client"), now=1000
     )
     assert principal.subject == "issuer|user-1"
     assert principal.email == "person@example.com"
@@ -61,7 +60,7 @@ def test_authenticated_streamlit_claims_become_principal():
 
 
 def test_logged_out_or_missing_claims_are_rejected():
-    config = OIDCConfig("https://issuer.example", "retail-client")
+    config = OIDCConfig("https://accounts.google.com", "retail-client")
     with pytest.raises(OIDCConfigurationError, match="authenticated"):
         principal_from_streamlit_user(SimpleNamespace(is_logged_in=False), config)
     user = SimpleNamespace(is_logged_in=True, to_dict=lambda: {"sub": "user-1"})
@@ -70,7 +69,7 @@ def test_logged_out_or_missing_claims_are_rejected():
 
 
 def test_issuer_and_audience_mismatch_are_rejected():
-    config = OIDCConfig("https://issuer.example", "retail-client")
+    config = OIDCConfig("https://accounts.google.com", "retail-client")
     user = SimpleNamespace(
         is_logged_in=True,
         to_dict=lambda: {
@@ -86,8 +85,8 @@ def test_issuer_and_audience_mismatch_are_rejected():
 
 
 def test_expired_or_future_issued_identity_tokens_are_rejected():
-    config = OIDCConfig("https://issuer.example", "retail-client")
-    base = {"sub": "user-1", "iss": "https://issuer.example", "aud": "retail-client"}
+    config = OIDCConfig("https://accounts.google.com", "retail-client")
+    base = {"sub": "user-1", "iss": "https://accounts.google.com", "aud": "retail-client"}
     for iat, exp in ((900, 999), (1061, 1200), (1100, 1000)):
         claims = {**base, "iat": iat, "exp": exp}
         user = SimpleNamespace(is_logged_in=True, to_dict=lambda claims=claims: claims)
