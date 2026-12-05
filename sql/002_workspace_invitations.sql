@@ -68,7 +68,8 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$;
+$;
+REVOKE ALL ON FUNCTION prevent_last_active_workspace_owner() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS workspace_memberships_last_owner_guard ON workspace_memberships;
 CREATE TRIGGER workspace_memberships_last_owner_guard
