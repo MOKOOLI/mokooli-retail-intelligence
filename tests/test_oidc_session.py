@@ -47,11 +47,13 @@ def test_authenticated_streamlit_claims_become_principal():
             "aud": "retail-client",
             "email": "Person@example.com",
             "email_verified": True,
+            "iat": 900,
+            "exp": 1100,
             "name": "Person",
         },
     )
     principal = principal_from_streamlit_user(
-        user, OIDCConfig("https://issuer.example", "retail-client")
+        user, OIDCConfig("https://issuer.example", "retail-client"), now=1000
     )
     assert principal.subject == "issuer|user-1"
     assert principal.email == "person@example.com"
@@ -75,7 +77,19 @@ def test_issuer_and_audience_mismatch_are_rejected():
             "sub": "user-1",
             "iss": "https://attacker.example",
             "aud": "other-client",
+            "iat": 900,
+            "exp": 1100,
         },
     )
     with pytest.raises(OIDCConfigurationError):
         principal_from_streamlit_user(user, config)
+
+
+def test_expired_or_future_issued_identity_tokens_are_rejected():
+    config = OIDCConfig("https://issuer.example", "retail-client")
+    base = {"sub": "user-1", "iss": "https://issuer.example", "aud": "retail-client"}
+    for iat, exp in ((900, 999), (1061, 1200), (1100, 1000)):
+        claims = {**base, "iat": iat, "exp": exp}
+        user = SimpleNamespace(is_logged_in=True, to_dict=lambda claims=claims: claims)
+        with pytest.raises(OIDCConfigurationError, match="token"):
+            principal_from_streamlit_user(user, config, now=1000)
