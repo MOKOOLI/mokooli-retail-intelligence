@@ -67,9 +67,9 @@ BEGIN
     -- workspace membership; an administrator must manage that membership.
     IF EXISTS (
         SELECT 1
-        FROM public.workspace_memberships
-        WHERE workspace_id = invitation.workspace_id
-          AND user_id = trusted_user_id
+        FROM public.workspace_memberships AS membership
+        WHERE membership.workspace_id = invitation.workspace_id
+          AND membership.user_id = trusted_user_id
     ) THEN
         RAISE EXCEPTION 'A workspace membership already exists'
             USING ERRCODE = '23505';
