@@ -22,6 +22,11 @@ from mokooli.uploaded_insights import build_uploaded_insights
 from mokooli.filters import filter_order_lines
 from mokooli.database_health import check_database_health
 from mokooli.workspace_overview import build_role_matrix, workspace_capability_status
+from mokooli.oidc_session import (
+    OIDCConfigurationError,
+    load_oidc_config,
+    principal_from_streamlit_user,
+)
 
 st.set_page_config(
     page_title="MOKOOLI | Retail Intelligence",
@@ -29,6 +34,33 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# Streamlit's built-in OIDC client validates the protocol. This adapter only
+# consumes its server-side authenticated user claims.
+try:
+    oidc_config = load_oidc_config(st.secrets)
+except OIDCConfigurationError as exc:
+    st.error("Authentication is configured incorrectly. Access is blocked until the OIDC settings are fixed.")
+    st.caption(str(exc))
+    st.stop()
+
+authenticated_principal = None
+if oidc_config is not None:
+    if not st.user.is_logged_in:
+        st.markdown(
+            '<div class="hero"><div class="eyebrow">SECURE WORKSPACE ACCESS</div>'
+            '<div class="hero-title">Sign in to MOKOOLI Retail Intelligence.</div>'
+            '<div class="hero-copy">Authentication is handled by your configured OpenID Connect provider.</div></div>',
+            unsafe_allow_html=True,
+        )
+        st.button("Sign in securely", on_click=st.login, type="primary")
+        st.stop()
+    try:
+        authenticated_principal = principal_from_streamlit_user(st.user, oidc_config)
+    except OIDCConfigurationError:
+        st.error("Your identity session could not be verified. Please sign out and try again.")
+        st.button("Sign out", on_click=st.logout)
+        st.stop()
 
 @st.cache_data(ttl=30, show_spinner=False)
 def cached_database_health():
@@ -255,11 +287,17 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown('<div class="eyebrow">WORKSPACE</div>', unsafe_allow_html=True)
-    source_mode = st.radio(
-        "Data environment",
-        ["Demo environment", "Upload business data"],
-        label_visibility="collapsed",
-    )
+    if oidc_config is not None:
+        st.caption(f"Signed in · {authenticated_principal.display_name or authenticated_principal.email or authenticated_principal.subject}")
+        st.button("Sign out", on_click=st.logout, use_container_width=True)
+        st.info("Identity verified. Tenant membership and persistent workspace storage are not yet enabled; only synthetic demo data is available.")
+        source_mode = "Demo environment"
+    else:
+        source_mode = st.radio(
+            "Data environment",
+            ["Demo environment", "Upload business data"],
+            label_visibility="collapsed",
+        )
     currency_choice = st.selectbox("Reporting currency", CURRENCIES, index=0)
     currency = (
         st.text_input("Currency code", value="CUR").strip().upper() or "CUR"
@@ -282,7 +320,7 @@ with st.sidebar:
     st.code("order_id · order_date\ncustomer_id · product_id\nquantity · unit_price", language=None)
     st.caption("One row per order line. Repeated order IDs are expected.")
     st.markdown(
-        '<div class="footer-note">PILOT BUILD · SINGLE-USER MODE<br/>No login, tenant separation or persistent storage is enabled.</div>',
+        '<div class="footer-note">{ "PILOT BUILD · SINGLE-USER MODE<br/>No login, tenant separation or persistent storage is enabled." if oidc_config is None else "OIDC IDENTITY VERIFIED<br/>Workspace membership and tenant data access are not yet enabled." }</div>',
         unsafe_allow_html=True,
     )
 
