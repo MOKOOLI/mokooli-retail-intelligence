@@ -29,3 +29,13 @@ def test_workspace_context_is_transaction_local_in_documentation():
     assert "set_config('app.workspace_id'" in docs
     assert "transaction-local" in docs
     assert "not authentication" in docs
+
+
+def test_workspace_invitation_migration_hashes_tokens_and_guards_last_owner():
+    sql = (Path(__file__).parents[1] / "sql" / "002_workspace_invitations.sql").read_text().lower()
+    assert "token_hash char(64) not null unique" in sql
+    assert "where status = 'pending'" in sql
+    assert "alter table workspace_invitations force row level security" in sql
+    assert "prevent_last_active_workspace_owner" in sql
+    assert "a workspace must retain at least one active owner" in sql
+    assert "revoke all on function prevent_last_active_workspace_owner() from public" in sql
