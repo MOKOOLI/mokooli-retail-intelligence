@@ -320,7 +320,7 @@ with st.sidebar:
     st.code("order_id · order_date\ncustomer_id · product_id\nquantity · unit_price", language=None)
     st.caption("One row per order line. Repeated order IDs are expected.")
     st.markdown(
-        '<div class="footer-note">{ "PILOT BUILD · SINGLE-USER MODE<br/>No login, tenant separation or persistent storage is enabled." if oidc_config is None else "OIDC IDENTITY VERIFIED<br/>Workspace membership and tenant data access are not yet enabled." }</div>',
+        f'<div class="footer-note">{"PILOT BUILD · SINGLE-USER MODE<br/>No login, tenant separation or persistent storage is enabled." if oidc_config is None else "OIDC IDENTITY VERIFIED<br/>Workspace membership and tenant data access are not yet enabled."}</div>',
         unsafe_allow_html=True,
     )
 
