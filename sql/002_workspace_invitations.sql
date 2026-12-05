@@ -50,6 +50,11 @@ AS $$
 DECLARE
     remaining_owners BIGINT;
 BEGIN
+    -- Cascading workspace deletion must not be blocked by the last-owner guard.
+    IF TG_OP = 'DELETE' AND pg_trigger_depth() > 1 THEN
+        RETURN OLD;
+    END IF;
+
     IF OLD.role = 'owner' AND OLD.status = 'active'
        AND (TG_OP = 'DELETE' OR NEW.role <> 'owner' OR NEW.status <> 'active') THEN
         PERFORM 1 FROM public.workspaces WHERE id = OLD.workspace_id FOR UPDATE;
