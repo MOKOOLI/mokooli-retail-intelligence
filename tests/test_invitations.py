@@ -100,3 +100,21 @@ def test_revoke_rejects_malformed_identifier_before_database_write():
     with pytest.raises(ValueError):
         revoke_invitation(authorized, invitation_id="not-a-uuid")
     assert connection.calls == []
+
+
+def test_create_invitation_normalizes_string_role_input():
+    authorized, connection = context()
+    created = create_invitation(
+        authorized, email="person@example.com", role="analyst"
+    )
+    assert created.role is WorkspaceRole.ANALYST
+    assert connection.calls[0][1][2] == "analyst"
+
+
+def test_create_invitation_rejects_unknown_role_without_database_write():
+    authorized, connection = context()
+    with pytest.raises(ValueError):
+        create_invitation(
+            authorized, email="person@example.com", role="superuser"
+        )
+    assert connection.calls == []
