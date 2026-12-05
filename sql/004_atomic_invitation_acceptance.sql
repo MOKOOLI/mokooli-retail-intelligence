@@ -32,7 +32,7 @@ DECLARE
     trusted_user_id TEXT;
     trusted_email TEXT;
     trusted_email_verified TEXT;
-    invitation public.workspace_invitations%ROWTYPE;
+    invitation RECORD;
 BEGIN
     trusted_user_id := NULLIF(current_setting('app.user_id', true), '');
     trusted_email := lower(trim(NULLIF(current_setting('app.email', true), '')));
@@ -49,7 +49,8 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    SELECT * INTO invitation
+    SELECT id, workspace_id, email, role, token_hash, status, expires_at, created_at
+    INTO invitation
     FROM public.workspace_invitations
     WHERE token_hash = p_token_hash
     FOR UPDATE;
