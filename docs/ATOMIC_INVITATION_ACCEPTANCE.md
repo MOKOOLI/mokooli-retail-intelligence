@@ -32,6 +32,32 @@ server after OIDC validation. Never expose a SQL console or database
 credential to a browser/client. GUCs are not cryptographic proof against a
 caller who already has arbitrary SQL access.
 
+### Suggested least-privilege grants for the function owner
+
+Provision the non-login function-owner role separately, then grant only the
+columns touched by the function. Replace the role identifier with the
+operator-managed role name (identifiers cannot be supplied as SQL parameters):
+
+```sql
+GRANT USAGE ON SCHEMA public TO invitation_accept_fn;
+GRANT SELECT (id, workspace_id, email, role, token_hash, status, expires_at, created_at),
+      UPDATE (status, accepted_by, accepted_at)
+ON public.workspace_invitations TO invitation_accept_fn;
+GRANT SELECT (workspace_id, user_id),
+      INSERT (workspace_id, user_id, role, status, invited_at, joined_at)
+ON public.workspace_memberships TO invitation_accept_fn;
+GRANT INSERT (workspace_id, actor_user_id, action, resource_type, resource_id, metadata)
+ON public.audit_events TO invitation_accept_fn;
+```
+
+The runtime role should receive only EXECUTE on the function, plus the
+ordinary connection privileges it needs; it must not inherit the function
+owner role. Verify the generated identity sequence privileges in the target
+PostgreSQL version and grant the function owner only the minimum required
+sequence privilege if the insert is denied. Do not grant broad table access,
+LOGIN, superuser, or BYPASSRLS to the runtime role. Keep the migration role
+and function owner non-login and separate from the application credentials.
+
 ## Remaining verification gates
 
 - Run migrations 001–004 against a dedicated PostgreSQL integration database.
