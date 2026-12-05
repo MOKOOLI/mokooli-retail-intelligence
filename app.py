@@ -20,6 +20,7 @@ import streamlit as st
 from mokooli.uploaded_analytics import build_rfm
 from mokooli.uploaded_insights import build_uploaded_insights
 from mokooli.filters import filter_order_lines
+from mokooli.database_health import check_database_health
 from mokooli.workspace_overview import build_role_matrix, workspace_capability_status
 
 st.set_page_config(
@@ -509,12 +510,27 @@ with data_tab:
     )
 
 with workspace_tab:
+    @st.cache_data(ttl=30, show_spinner=False)
+    def _cached_database_health():
+        return check_database_health()
+
+    db_health = _cached_database_health()
+    if db_health.connected:
+        st.success(
+            f"PostgreSQL connected · {db_health.database} · runtime role {db_health.role} · "
+            f"{db_health.forced_rls_tables}/7 forced-RLS tables verified."
+        )
+    elif db_health.configured:
+        st.error(db_health.detail)
+    else:
+        st.info(db_health.detail)
+
     section_heading("Workspace & governance", "A transparent view of the access model and the controls that must be activated before team collaboration.")
     st.warning(
-        "Workspace administration is currently a design and policy foundation. "
-        "This pilot has no live sign-in, member directory, invitation delivery, audit event stream or database-backed workspace."
+        "The dedicated PostgreSQL database is provisioned and its connection is checked above. "
+        "Workspace administration is not activated in this pilot: there is no live sign-in, member directory, invitation delivery or database-backed workspace workflow."
     )
-    status_rows = workspace_capability_status()
+    status_rows = workspace_capability_status(database_connected=db_health.connected)
     status_columns = st.columns(3)
     for index, item in enumerate(status_rows):
         with status_columns[index % 3]:
@@ -544,12 +560,12 @@ with workspace_tab:
         '<div class="panel"><div class="eyebrow">OWNER PROTECTION</div><div style="font-size:14px;font-weight:700;color:#eaf7f7;margin:8px 0">Last owner protected</div><div style="font-size:11px;color:#91aab8">Invitations cannot grant Owner; the workspace must retain an active owner.</div></div>',
         unsafe_allow_html=True,
     )
-    st.info("Next activation gates: configure a trusted OIDC provider, wire PostgreSQL membership and invitation repositories, configure transactional email, apply reviewed migrations, then add real audit writes and cross-tenant integration tests.")
+    st.info("Next activation gates: configure a trusted OIDC provider, wire PostgreSQL membership and invitation repositories, configure transactional email, and complete concurrency, rollback and cross-tenant integration tests before enabling member operations.")
 
 st.markdown(
     '<div class="footer-note">* Gross sales in this pilot means gross line revenue calculated as quantity × unit price; it is not accounting net revenue and does not net refunds or discounts. '
     'Currency is a display label only and no FX conversion is applied. Demo data is synthetic. '
-    'This pilot has no login, tenant isolation, persistence, live integrations or production ML scoring. '
+    'This pilot has no login or active tenant workflows; uploaded analysis data is not persisted, live connectors are not enabled, and no production ML scoring is claimed. '
     'Do not upload sensitive personal or payment-card data.</div>',
     unsafe_allow_html=True,
 )
