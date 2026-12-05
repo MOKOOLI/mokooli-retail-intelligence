@@ -49,10 +49,10 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    SELECT id, workspace_id, email, role, token_hash, status, expires_at, created_at
+    SELECT wi.id, wi.workspace_id, wi.email, wi.role, wi.token_hash, wi.status, wi.expires_at, wi.created_at
     INTO invitation
-    FROM public.workspace_invitations
-    WHERE token_hash = p_token_hash
+    FROM public.workspace_invitations AS wi
+    WHERE wi.token_hash = p_token_hash
     FOR UPDATE;
 
     IF NOT FOUND
