@@ -142,6 +142,17 @@ CREATE POLICY workspace_member_read ON workspaces
         AND workspace_user_has_role(id, current_setting('app.user_id', true))
     );
 
+DROP POLICY IF EXISTS workspace_owner_update ON workspaces;
+CREATE POLICY workspace_owner_update ON workspaces
+    FOR UPDATE USING (
+        id = NULLIF(current_setting('app.workspace_id', true), '')::uuid
+        AND workspace_user_has_role(id, current_setting('app.user_id', true), ARRAY['owner'])
+    )
+    WITH CHECK (
+        id = NULLIF(current_setting('app.workspace_id', true), '')::uuid
+        AND workspace_user_has_role(id, current_setting('app.user_id', true), ARRAY['owner'])
+    );
+
 DROP POLICY IF EXISTS membership_same_workspace_read ON workspace_memberships;
 CREATE POLICY membership_same_workspace_read ON workspace_memberships
     FOR SELECT USING (
