@@ -11,7 +11,7 @@ DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_roles
-        WHERE rolname = current_user AND rolbypassrls
+        WHERE rolname = current_user AND (rolbypassrls OR rolsuper)
     ) THEN
         RAISE EXCEPTION
             'Migration must be applied by a BYPASSRLS role so the narrowly scoped acceptance function can operate under FORCE RLS';
