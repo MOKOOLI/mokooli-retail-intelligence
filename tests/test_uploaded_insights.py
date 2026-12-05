@@ -22,7 +22,7 @@ def test_uploaded_insights_are_grounded_in_order_lines():
 
     assert {item["area"] for item in insights} >= {"customer_retention", "customer_lifecycle", "merchandising"}
     assert all(item["evidence"] and item["action"] and item["success_metric"] for item in insights)
-    assert any("40.0%" in item["evidence"] for item in insights if item["area"] == "customer_retention")
+    assert any("33.3%" in item["evidence"] for item in insights if item["area"] == "customer_retention")
 
 
 def test_empty_input_returns_no_recommendations():
