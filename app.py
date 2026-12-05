@@ -45,6 +45,10 @@ except OIDCConfigurationError as exc:
     st.caption(str(exc))
     st.stop()
 
+if oidc_config is None:
+    st.error("Google sign-in is not configured. This workspace is private; access is blocked until the Google OAuth secrets are installed.")
+    st.stop()
+
 authenticated_principal = None
 if oidc_config is not None:
     if not st.user.is_logged_in:
@@ -296,12 +300,7 @@ with st.sidebar:
             st.logout()
         st.info("Identity verified. Tenant membership and persistent workspace storage are not yet enabled; only synthetic demo data is available.")
         source_mode = "Demo environment"
-    else:
-        source_mode = st.radio(
-            "Data environment",
-            ["Demo environment", "Upload business data"],
-            label_visibility="collapsed",
-        )
+
     currency_choice = st.selectbox("Reporting currency", CURRENCIES, index=0)
     currency = (
         st.text_input("Currency code", value="CUR").strip().upper() or "CUR"
