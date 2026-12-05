@@ -22,11 +22,11 @@ def _save(fig, path):
 
 def monthly_revenue(k: pd.DataFrame, out):
     fig, ax = plt.subplots(figsize=(11, 4.2))
-    ax.bar(k["month"], k["revenue"] / 1e6, width=20, color=PALETTE[1], alpha=.85, label="Revenue (M€)")
+    ax.bar(k["month"], k["revenue"] / 1e6, width=20, color=PALETTE[1], alpha=.85, label="Net sales (M€)")
     ax2 = ax.twinx()
     ax2.plot(k["month"], k["active_customers"], color=PALETTE[3], lw=2.5, marker="o", label="Active customers")
     ax2.grid(False)
-    ax.set(title="Monthly revenue & active customers", ylabel="Revenue (M€)")
+    ax.set(title="Monthly net sales & active customers", ylabel="Net sales (M€)")
     ax2.set_ylabel("Active customers")
     fig.legend(loc="upper left", bbox_to_anchor=(0.07, 0.92))
     _save(fig, out / "01_monthly_revenue.png")
@@ -45,7 +45,7 @@ def cohort_heatmap(m: pd.DataFrame, out):
 def category_country(cat: pd.DataFrame, cty: pd.DataFrame, out):
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     sns.barplot(data=cat, y="category", x=cat["revenue"] / 1e6, ax=axes[0], color=PALETTE[0])
-    axes[0].set(title="Revenue by category", xlabel="Revenue (M€)", ylabel="")
+    axes[0].set(title="Net sales by category", xlabel="Net sales (M€)", ylabel="")
     sns.barplot(data=cty, y="country", x="revenue_per_customer", ax=axes[1], color=PALETTE[3])
     axes[1].set(title="Revenue per customer by country", xlabel="€ per customer", ylabel="")
     fig.tight_layout()
@@ -125,7 +125,9 @@ def anomaly_plot(an: dict, out):
     d = df.assign(kind=np.where(df["label"] == 1, "Injected anomaly", "Normal order"))
     sns.histplot(data=d, x="anomaly_score", hue="kind", bins=120, stat="density", common_norm=False,
                  palette={"Normal order": PALETTE[2], "Injected anomaly": PALETTE[5]}, ax=ax, element="step")
-    ax.set(title=f"Isolation Forest scores - precision@k = {an['metrics']['precision_at_k']:.1%}",
+    precision = an["metrics"].get("precision_at_k")
+    title_metric = f"precision@k = {precision:.1%}" if precision is not None else "no labeled anomalies in holdout"
+    ax.set(title=f"Isolation Forest scores - {title_metric}",
            xlabel="Anomaly score (higher = more suspicious)")
     _save(fig, out / "08_anomalies.png")
 
@@ -133,7 +135,7 @@ def anomaly_plot(an: dict, out):
 def dashboard(k, cat, seg, fc, metrics, path):
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
-    fig = make_subplots(rows=2, cols=2, subplot_titles=("Monthly revenue", "Revenue by category",
+    fig = make_subplots(rows=2, cols=2, subplot_titles=("Monthly net sales", "Net sales by category",
                                                         "Customer segments", "Revenue forecast (test window)"),
                         specs=[[{}, {}], [{"type": "domain"}, {}]], vertical_spacing=.14)
     fig.add_bar(x=k["month"], y=k["revenue"], marker_color=PALETTE[1], name="Revenue", row=1, col=1)
@@ -146,7 +148,7 @@ def dashboard(k, cat, seg, fc, metrics, path):
     fig.add_scatter(x=fc["test_index"], y=fc["pred"], name="Forecast", line_color=PALETTE[0], row=2, col=2)
     cm = metrics["churn"]["metrics"]["gradient_boosting"]
     fig.update_layout(height=850, template="plotly_white", showlegend=False,
-                      title=(f"<b>MOKOOLI Retail Intelligence</b> | Revenue €{k['revenue'].sum()/1e6:,.1f}M  | "
+                      title=(f"<b>MOKOOLI Retail Intelligence</b> | Net sales €{k['revenue'].sum()/1e6:,.1f}M  | "
                              f"Churn ROC-AUC {cm['test_roc_auc']:.3f}  | Forecast MAPE "
                              f"{metrics['forecast']['model_mape']:.1%}"))
     fig.write_html(path, include_plotlyjs="cdn")

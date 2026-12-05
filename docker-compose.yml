@@ -1,0 +1,21 @@
+services:
+  retail-intelligence:
+    build:
+      context: .
+    image: mokooli-retail-intelligence:local
+    ports:
+      - "127.0.0.1:${PORT:-8501}:8501"
+    environment:
+      PORT: "8501"
+      CUSTOMERS: "${CUSTOMERS:-10000}"
+      GENERATE_DEMO_DATA: "${GENERATE_DEMO_DATA:-true}"
+    volumes:
+      - retail_data:/app/data
+      - retail_reports:/app/reports
+      - retail_models:/app/models
+    restart: unless-stopped
+
+volumes:
+  retail_data:
+  retail_reports:
+  retail_models:

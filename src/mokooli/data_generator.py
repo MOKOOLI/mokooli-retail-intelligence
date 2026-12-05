@@ -49,6 +49,9 @@ def generate(cfg: Config) -> dict[str, pd.DataFrame]:
         "product_id": np.arange(1, cfg.n_products + 1),
         "category": p_cat,
         "unit_price": np.round(base * rng.lognormal(0, 0.45, cfg.n_products), 2),
+        "unit_cost": np.round(base * rng.lognormal(-0.55, 0.18, cfg.n_products), 2),
+        "stock_on_hand": rng.integers(0, 220, cfg.n_products),
+        "reorder_point": rng.integers(20, 65, cfg.n_products),
         "popularity": rng.pareto(1.6, cfg.n_products) + 0.05,
     })
 
@@ -121,6 +124,13 @@ def generate(cfg: Config) -> dict[str, pd.DataFrame]:
 
 def write_raw(cfg: Config, tables: dict[str, pd.DataFrame]) -> None:
     cfg.raw_dir.mkdir(parents=True, exist_ok=True)
+    # A newly generated bundle must not inherit provenance from an older external import.
+    manifest = cfg.raw_dir / "source_manifest.json"
+    if manifest.exists():
+        manifest.unlink()
+    # Remove stale chunks from a previous, larger export before writing the new bundle.
+    for stale_part in cfg.raw_dir.glob("order_items_part*.csv"):
+        stale_part.unlink()
     for name, df in tables.items():
         if name == "order_items":   # largest table -> chunked CSV, mimicking raw landing files
             bounds = np.linspace(0, len(df), 9).astype(int)

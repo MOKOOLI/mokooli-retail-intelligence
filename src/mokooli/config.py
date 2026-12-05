@@ -1,5 +1,6 @@
 """Central configuration for the pipeline."""
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +22,21 @@ class Config:
     reports_dir: Path = field(default=ROOT / "reports")
     figures_dir: Path = field(default=ROOT / "reports" / "figures")
     models_dir: Path = field(default=ROOT / "models")
+
+    def __post_init__(self) -> None:
+        if self.n_customers <= 0 or self.n_products <= 0:
+            raise ValueError("n_customers and n_products must be positive")
+        if self.churn_horizon_days <= 0 or self.forecast_test_days <= 0:
+            raise ValueError("churn_horizon_days and forecast_test_days must be positive")
+        if not 0 <= self.anomaly_rate < 0.1:
+            raise ValueError("anomaly_rate must be in the range [0, 0.1)")
+        try:
+            start = date.fromisoformat(self.start_date)
+            end = date.fromisoformat(self.end_date)
+        except ValueError as exc:
+            raise ValueError("start_date and end_date must be ISO dates (YYYY-MM-DD)") from exc
+        if end <= start:
+            raise ValueError("end_date must be later than start_date")
 
     def ensure_dirs(self) -> None:
         for p in (self.raw_dir, self.lake_dir, self.reports_dir, self.figures_dir, self.models_dir):
