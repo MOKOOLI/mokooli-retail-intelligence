@@ -46,7 +46,7 @@ The invitation function uses explicit column selection and qualified table alias
 
 ## Remaining activation gates
 
-- Render must complete a deploy after the `DATABASE_URL` environment update; then verify the service starts and the runtime can connect from the Render process.
+- Render `DATABASE_URL` is configured and an environment-triggered deploy is live. The latest governance health-check UI is being deployed; it checks the database from the Streamlit runtime and reports the restricted database/role and forced-RLS table count.
 - Implement authenticated OIDC session validation before exposing workspace operations.
 - Implement first-workspace bootstrap, transactional invitation outbox/email delivery, and tenant-scoped repositories.
 - Add live PostgreSQL integration tests for concurrent acceptance, wrong/unverified email, expiry, revoked tokens, rollback, and cross-tenant isolation.
