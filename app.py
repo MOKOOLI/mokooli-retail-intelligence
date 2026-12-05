@@ -1,30 +1,39 @@
-"""MOKOOLI Retail Intelligence pilot UI.
+"""MOKOOLI Retail Intelligence — premium commercial decision workspace.
 
-Run locally with: streamlit run app.py
+Run with: streamlit run app.py
 
-This is a single-user demonstration. It does not provide authentication,
-tenant isolation, persistent storage, or production-grade data governance.
+This remains a single-user pilot. Authentication, tenant isolation, persistent
+storage and live integrations are not enabled in this interface.
 """
 from __future__ import annotations
 
+import html
 import io
 from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from mokooli.uploaded_analytics import build_rfm
 from mokooli.uploaded_insights import build_uploaded_insights
 
-st.set_page_config(page_title="MOKOOLI | Retail Intelligence", page_icon="◈", layout="wide")
+st.set_page_config(
+    page_title="MOKOOLI | Retail Intelligence",
+    page_icon="◈",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
 REQUIRED = {"order_id", "order_date", "customer_id", "product_id", "quantity", "unit_price"}
 CURRENCIES = ["EUR", "USD", "GBP", "IRR", "AED", "Other"]
+PLOTLY_TEMPLATE = "plotly_dark"
 
 
 def demo_data() -> pd.DataFrame:
+    """Generate clearly labelled, deterministic synthetic retail transactions."""
     rng = np.random.default_rng(23)
     n = 1800
     dates = [date.today() - timedelta(days=int(x)) for x in rng.integers(0, 180, n)]
@@ -49,7 +58,10 @@ def sample_csv() -> bytes:
             ["ORD-1001", "2026-11-01", "CUS-01", "SKU-02", 1, 9.50, "Beauty", "DE"],
             ["ORD-1002", "2026-11-03", "CUS-02", "SKU-01", 1, 19.90, "Home", "FR"],
         ],
-        columns=["order_id", "order_date", "customer_id", "product_id", "quantity", "unit_price", "category", "country"],
+        columns=[
+            "order_id", "order_date", "customer_id", "product_id",
+            "quantity", "unit_price", "category", "country",
+        ],
     )
     return sample.to_csv(index=False).encode("utf-8")
 
@@ -97,47 +109,186 @@ def validate_orders(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     return df, []
 
 
+def style_chart(fig: go.Figure, *, height: int = 330) -> go.Figure:
+    fig.update_layout(
+        template=PLOTLY_TEMPLATE,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"family": "Inter, Segoe UI, sans-serif", "color": "#c5d5df", "size": 12},
+        margin={"l": 8, "r": 8, "t": 18, "b": 8},
+        height=height,
+        legend={"bgcolor": "rgba(0,0,0,0)", "orientation": "h", "y": 1.12},
+        hoverlabel={"bgcolor": "#142433", "bordercolor": "#2b5961", "font": {"color": "#e9f4f6"}},
+    )
+    fig.update_xaxes(showgrid=False, zeroline=False, linecolor="rgba(130,160,175,.15)")
+    fig.update_yaxes(gridcolor="rgba(130,160,175,.12)", zeroline=False)
+    return fig
+
+
+def money(value: float, currency: str) -> str:
+    return f"{currency} {value:,.2f}"
+
+
+def section_heading(title: str, subtitle: str | None = None) -> None:
+    st.markdown(f'<div class="section-title">{html.escape(title)}</div>', unsafe_allow_html=True)
+    if subtitle:
+        st.markdown(f'<div class="section-subtitle">{html.escape(subtitle)}</div>', unsafe_allow_html=True)
+
+
 st.markdown(
     """
     <style>
-    .stApp {background:radial-gradient(ellipse at 85% 0%,#12313b 0%,#0b1420 38%,#080e18 100%);color:#e7f2f4}
-    [data-testid="stMetric"] {background:linear-gradient(145deg,#142936,#101d2a);border:1px solid #244553;padding:18px;border-radius:14px}
-    [data-testid="stMetricLabel"] {color:#9bb8c0}
-    h1,h2,h3 {color:#eaf7f7}
+    :root { color-scheme: dark; }
+    .stApp {
+      background:
+        radial-gradient(ellipse at 82% -8%, rgba(23,105,111,.23), transparent 34%),
+        radial-gradient(ellipse at 4% 18%, rgba(27,65,91,.18), transparent 30%),
+        #080f18;
+      color: #e7f0f4;
+    }
+    [data-testid="stHeader"] { background: rgba(8,15,24,.78); }
+    [data-testid="stSidebar"] {
+      background: linear-gradient(180deg,#0d1925 0%,#0a131e 100%);
+      border-right: 1px solid rgba(89,132,151,.17);
+    }
+    [data-testid="stSidebar"] > div { padding-top: 1.4rem; }
+    [data-testid="stMetric"] {
+      background: linear-gradient(145deg,rgba(22,43,57,.96),rgba(14,29,41,.96));
+      border: 1px solid rgba(69,119,135,.28);
+      border-radius: 15px;
+      padding: 17px 18px;
+      min-height: 116px;
+      box-shadow: 0 8px 26px rgba(0,0,0,.12);
+    }
+    [data-testid="stMetricLabel"] { color:#91aab8; font-size:.78rem; }
+    [data-testid="stMetricValue"] { color:#f0f7f8; font-size:1.55rem; }
+    [data-testid="stMetricDelta"] { font-size:.76rem; }
+    h1,h2,h3 { color:#eef6f7 !important; letter-spacing:-.025em; }
+    h1 { font-weight:700 !important; }
+    .brand-mark {
+      display:flex; align-items:center; gap:11px; padding:4px 2px 18px;
+      border-bottom:1px solid rgba(108,150,164,.18); margin-bottom:18px;
+    }
+    .brand-symbol {
+      width:39px;height:39px;border-radius:12px;display:grid;place-items:center;
+      color:#77f0df;font-size:23px;font-weight:700;
+      background:linear-gradient(145deg,#173e49,#102532);
+      border:1px solid rgba(95,220,204,.35);
+      box-shadow:0 0 24px rgba(53,195,180,.12);
+    }
+    .brand-name {font-size:15px;font-weight:750;letter-spacing:.13em;color:#eaf5f6}
+    .brand-caption {font-size:9px;letter-spacing:.2em;color:#7f9ba9;margin-top:3px}
+    .eyebrow {color:#67d8ca;font-size:10px;font-weight:750;letter-spacing:.19em;text-transform:uppercase}
+    .hero {
+      background:linear-gradient(112deg,rgba(18,43,57,.95),rgba(14,32,45,.85) 58%,rgba(17,58,61,.72));
+      border:1px solid rgba(91,160,164,.28); border-radius:20px;
+      padding:25px 28px; margin:4px 0 23px;
+      box-shadow:0 16px 48px rgba(0,0,0,.17);
+      position:relative; overflow:hidden;
+    }
+    .hero:after {
+      content:""; position:absolute; width:250px;height:250px;right:-70px;top:-135px;
+      border:1px solid rgba(94,224,205,.17);border-radius:50%;
+      box-shadow:0 0 0 25px rgba(94,224,205,.025),0 0 0 52px rgba(94,224,205,.02);
+    }
+    .hero-title {font-size:27px;font-weight:750;letter-spacing:-.04em;color:#f0f8f8;margin:8px 0 5px}
+    .hero-copy {font-size:13px;color:#a6bdc7;max-width:680px;line-height:1.6}
+    .hero-meta {font-size:10px;color:#7d9ca8;letter-spacing:.08em;margin-top:15px}
+    .section-title {font-size:16px;font-weight:700;color:#e8f2f4;margin:8px 0 3px;letter-spacing:-.015em}
+    .section-subtitle {font-size:11px;color:#819ba9;margin-bottom:12px;line-height:1.5}
+    .panel {
+      background:linear-gradient(145deg,rgba(17,34,47,.88),rgba(13,26,38,.88));
+      border:1px solid rgba(76,119,137,.24);border-radius:16px;padding:17px 18px;
+    }
+    .signal {
+      background:linear-gradient(110deg,rgba(18,39,52,.9),rgba(15,29,41,.86));
+      border:1px solid rgba(77,130,143,.25);border-radius:14px;padding:15px 17px;margin:9px 0;
+    }
+    .signal-title {font-weight:700;color:#e6f2f4;font-size:13px}
+    .signal-copy {font-size:12px;color:#a6bac4;line-height:1.55;margin-top:7px}
+    .signal-action {font-size:11px;color:#6ed8c9;margin-top:8px}
+    .priority {
+      font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;
+      border:1px solid rgba(110,216,201,.24);color:#72ddcd;background:rgba(50,150,140,.1);
+      padding:4px 7px;border-radius:99px;margin-left:7px;
+    }
+    .footer-note {color:#718b99;font-size:10px;line-height:1.6;border-top:1px solid rgba(90,130,145,.16);padding-top:13px;margin-top:24px}
+    div[data-baseweb="tab-list"] {gap:8px;border-bottom:1px solid rgba(92,132,148,.2)}
+    button[data-baseweb="tab"] {color:#91aab8;padding:10px 15px}
+    button[data-baseweb="tab"][aria-selected="true"] {color:#72dfd0;border-bottom-color:#55cbbb}
+    .stButton>button,.stDownloadButton>button {
+      border-radius:10px;border:1px solid rgba(87,170,164,.36);
+      background:linear-gradient(135deg,#17424a,#163440);color:#eaf8f6;
+      font-weight:650;transition:all .18s ease;
+    }
+    .stButton>button:hover,.stDownloadButton>button:hover {border-color:#69dcca;color:white}
+    [data-testid="stFileUploader"] {border:1px dashed rgba(102,165,171,.38);border-radius:13px;background:rgba(15,34,46,.45)}
+    [data-testid="stDataFrame"] {border:1px solid rgba(75,117,135,.22);border-radius:12px;overflow:hidden}
+    .block-container {padding-top:1.8rem;padding-bottom:2.5rem;max-width:1600px}
+    @media(max-width:768px) {
+      .hero {padding:19px 18px}.hero-title{font-size:22px}
+      [data-testid="stMetric"]{padding:13px;min-height:100px}
+      [data-testid="stMetricValue"]{font-size:1.18rem}
+      .block-container{padding-left:1rem;padding-right:1rem}
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.markdown("### ◈ MOKOOLI / INTELLIGENCE")
-st.title("Retail Decision Workspace")
-st.caption("Turn store data into clear commercial actions · Interactive single-user pilot")
-
 with st.sidebar:
-    st.markdown("## Workspace")
-    mode = st.radio("Data source", ["Explore demo data", "Upload my CSV"])
-    currency = st.selectbox("Currency label", CURRENCIES, index=0)
-    if currency == "Other":
-        currency = st.text_input("Enter currency code", value="CUR").strip().upper() or "CUR"
+    st.markdown(
+        """
+        <div class="brand-mark">
+          <div class="brand-symbol">◈</div>
+          <div><div class="brand-name">MOKOOLI</div><div class="brand-caption">RETAIL INTELLIGENCE</div></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="eyebrow">WORKSPACE</div>', unsafe_allow_html=True)
+    source_mode = st.radio(
+        "Data environment",
+        ["Demo environment", "Upload business data"],
+        label_visibility="collapsed",
+    )
+    currency_choice = st.selectbox("Reporting currency", CURRENCIES, index=0)
+    currency = (
+        st.text_input("Currency code", value="CUR").strip().upper() or "CUR"
+        if currency_choice == "Other"
+        else currency_choice
+    )
     st.divider()
-    st.markdown("**Required CSV columns**")
-    st.code("order_id, order_date, customer_id, product_id, quantity, unit_price")
-    st.caption("Each row represents one order line. Repeated order_id values are expected for multi-item orders.")
+    st.markdown("**Data import**")
+    st.caption("Upload order-line data in CSV format. Your file is processed in this session only.")
     st.download_button(
-        "Download sample CSV template",
+        "↓  Download CSV template",
         sample_csv(),
         file_name="mokooli_orders_template.csv",
         mime="text/csv",
         use_container_width=True,
     )
+    st.divider()
+    st.markdown('<div class="eyebrow">DATA CONTRACT</div>', unsafe_allow_html=True)
+    st.caption("Required fields")
+    st.code("order_id · order_date\ncustomer_id · product_id\nquantity · unit_price", language=None)
+    st.caption("One row per order line. Repeated order IDs are expected.")
+    st.markdown(
+        '<div class="footer-note">PILOT BUILD · SINGLE-USER MODE<br/>No login, tenant separation or persistent storage is enabled.</div>',
+        unsafe_allow_html=True,
+    )
 
-if mode == "Explore demo data":
+if source_mode == "Demo environment":
     raw = demo_data()
-    st.info("Demo workspace — all records are synthetic and do not represent a real retailer.")
+    st.info("DEMO DATASET · Synthetic transactions generated for product evaluation. No real retailer data is shown.")
 else:
-    uploaded = st.file_uploader("Upload order-line CSV", type=["csv"])
+    uploaded = st.file_uploader("Import order-line data", type=["csv"], help="CSV file with the required data contract.")
     if uploaded is None:
-        st.write("Upload a CSV to begin. The file is processed in this session and is not saved by this pilot.")
+        st.markdown(
+            '<div class="hero"><div class="eyebrow">GET STARTED</div><div class="hero-title">Bring your retail data into focus.</div>'
+            '<div class="hero-copy">Upload a transaction-level CSV to explore sales performance, customer behavior and evidence-based commercial opportunities.</div></div>',
+            unsafe_allow_html=True,
+        )
         st.stop()
     try:
         raw = pd.read_csv(io.BytesIO(uploaded.getvalue()))
@@ -147,150 +298,208 @@ else:
 
 data, issues = validate_orders(raw)
 if issues:
-    st.error("Data validation failed. Fix these issues and upload again.")
+    st.error("Data validation needs attention before analysis can continue.")
     for issue in issues:
         st.write("• " + issue)
     st.dataframe(data.head(30), use_container_width=True)
     st.stop()
 
-revenue = float(data["revenue"].sum())
-orders = int(data["order_id"].nunique())
-customers = int(data["customer_id"].nunique())
+min_day, max_day = data["order_date"].min().date(), data["order_date"].max().date()
+with st.sidebar:
+    st.divider()
+    st.markdown("**Analysis period**")
+    date_range = st.date_input(
+        "Transaction dates",
+        value=(min_day, max_day),
+        min_value=min_day,
+        max_value=max_day,
+        label_visibility="collapsed",
+    )
+if isinstance(date_range, tuple) and len(date_range) == 2:
+    start_day, end_day = date_range
+else:
+    start_day, end_day = min_day, max_day
+
+filtered = data.loc[
+    data["order_date"].dt.date.between(start_day, end_day)
+].copy()
+if filtered.empty:
+    st.warning("No transactions are available in the selected date range. Adjust the analysis period.")
+    st.stop()
+
+revenue = float(filtered["revenue"].sum())
+orders = int(filtered["order_id"].nunique())
+customers = int(filtered["customer_id"].nunique())
 aov = revenue / orders if orders else 0.0
-repeat_share = float((data.groupby("customer_id")["order_id"].nunique() > 1).mean()) if customers else 0.0
+repeat_share = (
+    float((filtered.groupby("customer_id")["order_id"].nunique() > 1).mean())
+    if customers else 0.0
+)
 monthly = (
-    data.assign(month=data["order_date"].dt.strftime("%Y-%m"))
+    filtered.assign(month=filtered["order_date"].dt.strftime("%Y-%m"))
     .groupby("month", as_index=False)
     .agg(revenue=("revenue", "sum"), orders=("order_id", "nunique"), customers=("customer_id", "nunique"))
 )
-category = data.groupby("category", as_index=False)["revenue"].sum().sort_values("revenue", ascending=False)
-rfm = build_rfm(data)
-segment_summary = rfm.groupby("segment", as_index=False).agg(customers=("customer_id", "count"), revenue=("monetary", "sum"))
+category = (
+    filtered.groupby("category", as_index=False)["revenue"]
+    .sum().sort_values("revenue", ascending=False)
+)
+rfm = build_rfm(filtered)
+segment_summary = rfm.groupby("segment", as_index=False).agg(
+    customers=("customer_id", "count"), revenue=("monetary", "sum")
+).sort_values("customers", ascending=False)
 
-st.markdown("#### Executive overview")
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Sales (uploaded currency)", f"{currency} {revenue:,.2f}")
-m2.metric("Orders", f"{orders:,}")
-m3.metric("Average order value", f"{currency} {aov:,.2f}")
-m4.metric("Unique customers", f"{customers:,}")
+previous_month = monthly.iloc[-2] if len(monthly) >= 2 else None
+revenue_delta = None
+if previous_month is not None and float(previous_month["revenue"]) > 0:
+    revenue_delta = (float(monthly.iloc[-1]["revenue"]) / float(previous_month["revenue"]) - 1) * 100
 
-left, right = st.columns([1.5, 1])
-with left:
-    st.markdown("#### Revenue trajectory")
-    fig = px.area(monthly, x="month", y="revenue", markers=True, template="plotly_dark")
-    fig.update_traces(line_color="#40d6c5", fillcolor="rgba(64,214,197,.12)")
-    fig.update_layout(
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        xaxis_title=None,
-        yaxis_title=f"Revenue ({currency})",
-    )
-    st.plotly_chart(fig, use_container_width=True)
-with right:
-    st.markdown("#### Category contribution")
-    fig = px.bar(category.head(8), x="revenue", y="category", orientation="h", template="plotly_dark")
-    fig.update_traces(marker_color="#4b9ca5")
-    fig.update_layout(
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        yaxis={"categoryorder": "total ascending"},
-        xaxis_title=f"Revenue ({currency})",
-        yaxis_title=None,
-    )
-    st.plotly_chart(fig, use_container_width=True)
+st.markdown(
+    f"""
+    <div class="hero">
+      <div class="eyebrow">RETAIL PERFORMANCE · DECISION INTELLIGENCE</div>
+      <div class="hero-title">Your business, in sharper focus.</div>
+      <div class="hero-copy">A unified view of commercial performance, customer behavior and practical opportunities.
+      Move from fragmented transaction data to decisions your team can act on.</div>
+      <div class="hero-meta">ANALYSIS WINDOW &nbsp; {start_day:%d %b %Y} — {end_day:%d %b %Y}
+      &nbsp; · &nbsp; {len(filtered):,} ORDER LINES &nbsp; · &nbsp; {currency}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-st.markdown("#### Commercial signals")
-signals = []
-if repeat_share < 0.25:
-    signals.append(
-        (
-            "MEDIUM",
-            "Repeat-customer opportunity",
-            f"Only {repeat_share:.1%} of customers have multiple distinct orders.",
-            "Test a post-purchase follow-up and measure 30/60-day repeat purchase against a holdout.",
+overview_tab, insights_tab, customers_tab, data_tab = st.tabs(
+    ["◈  Executive overview", "✦  Business opportunities", "◎  Customer intelligence", "▤  Data explorer"]
+)
+
+with overview_tab:
+    section_heading("Executive performance", "The commercial pulse of the selected reporting period.")
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Net sales*", money(revenue, currency), help="Calculated as quantity multiplied by unit price; excludes refunds unless represented in source data.")
+    k2.metric("Orders", f"{orders:,}")
+    k3.metric("Average order value", money(aov, currency))
+    k4.metric("Active customers", f"{customers:,}", f"{repeat_share:.1%} multi-order customers")
+    if revenue_delta is not None:
+        st.caption(f"Latest selected month revenue is {revenue_delta:+.1f}% versus the previous month in this dataset. This is not a like-for-like calendar comparison.")
+    left, right = st.columns([1.55, 1])
+    with left:
+        section_heading("Revenue trajectory", "Monthly revenue derived from validated order lines.")
+        fig = px.area(monthly, x="month", y="revenue", markers=True, template=PLOTLY_TEMPLATE)
+        fig.update_traces(line_color="#61d9ca", fillcolor="rgba(74,204,190,.13)", marker={"size":6})
+        fig.update_layout(xaxis_title=None, yaxis_title=f"Revenue ({currency})")
+        st.plotly_chart(style_chart(fig, height=340), use_container_width=True)
+    with right:
+        section_heading("Category mix", "Where reported sales are concentrated.")
+        fig = px.bar(
+            category.head(7).sort_values("revenue"),
+            x="revenue", y="category", orientation="h", template=PLOTLY_TEMPLATE,
         )
+        fig.update_traces(marker_color="#4daaa8", marker_line_width=0)
+        fig.update_layout(xaxis_title=f"Revenue ({currency})", yaxis_title=None)
+        st.plotly_chart(style_chart(fig, height=340), use_container_width=True)
+    section_heading("Commercial pulse", "A quick read of repeat purchasing and category concentration.")
+    p1, p2, p3 = st.columns(3)
+    p1.markdown(
+        f'<div class="panel"><div class="eyebrow">REPEAT CUSTOMERS</div><div style="font-size:25px;font-weight:750;color:#eaf7f7;margin:8px 0">{repeat_share:.1%}</div><div style="font-size:11px;color:#91aab8">Customers with at least two distinct orders in the selected period.</div></div>',
+        unsafe_allow_html=True,
     )
-else:
-    signals.append(
-        (
-            "LOW",
-            "Repeat purchasing detected",
-            f"{repeat_share:.1%} of customers have multiple distinct orders.",
-            "Compare repeat rate by acquisition month and category to identify durable cohorts.",
-        )
+    top_category = str(category.iloc[0]["category"]) if not category.empty else "—"
+    top_share = float(category.iloc[0]["revenue"] / revenue) if revenue > 0 and not category.empty else 0.0
+    p2.markdown(
+        f'<div class="panel"><div class="eyebrow">LEADING CATEGORY</div><div style="font-size:20px;font-weight:750;color:#eaf7f7;margin:8px 0">{html.escape(top_category)}</div><div style="font-size:11px;color:#91aab8">{top_share:.1%} of reported sales.</div></div>',
+        unsafe_allow_html=True,
     )
-if len(monthly) >= 2:
-    previous, latest = float(monthly.iloc[-2]["revenue"]), float(monthly.iloc[-1]["revenue"])
-    if previous > 0:
-        change = (latest / previous - 1) * 100
-        signals.append(
-            (
-                "HIGH" if change < -15 else "LOW",
-                "Latest-month revenue movement",
-                f"Latest month is {change:+.1f}% versus the previous month.",
-                "Check order volume, basket size, stock availability, and whether the current month is incomplete.",
+    p3.markdown(
+        f'<div class="panel"><div class="eyebrow">CUSTOMER BASE</div><div style="font-size:25px;font-weight:750;color:#eaf7f7;margin:8px 0">{customers:,}</div><div style="font-size:11px;color:#91aab8">Distinct customer identifiers in the selected period.</div></div>',
+        unsafe_allow_html=True,
+    )
+
+with insights_tab:
+    section_heading("Evidence-based business opportunities", "Each signal is tied to the uploaded data and paired with an experiment and a measurable outcome.")
+    st.caption("These are descriptive signals, not causal findings, industry benchmarks or supervised predictions.")
+    business_insights = build_uploaded_insights(filtered)
+    if business_insights:
+        for item in business_insights:
+            priority = html.escape(item["priority"].upper())
+            title = html.escape(item["title"])
+            evidence = html.escape(item["evidence"])
+            action = html.escape(item["action"])
+            metric = html.escape(item["success_metric"])
+            st.markdown(
+                f'<div class="signal"><div class="signal-title">{title}<span class="priority">{priority}</span></div>'
+                f'<div class="signal-copy">{evidence}</div><div class="signal-action">RECOMMENDED EXPERIMENT · {action}</div>'
+                f'<div class="signal-copy">SUCCESS MEASURE · {metric}</div></div>',
+                unsafe_allow_html=True,
             )
+        st.download_button(
+            "↓  Export business action plan",
+            pd.DataFrame(business_insights).to_csv(index=False).encode("utf-8"),
+            "mokooli_business_action_plan.csv",
+            "text/csv",
         )
-for priority, title, evidence, action in signals:
-    with st.container(border=True):
-        st.markdown(f"**{title}** · {priority}")
-        st.write(evidence)
-        st.caption("Suggested next step: " + action)
+    else:
+        st.info("There are not enough usable signals in this dataset yet.")
+    section_heading("Revenue concentration", "A descriptive view of category contribution.")
+    concentration = category.copy()
+    concentration["share"] = concentration["revenue"] / revenue if revenue else 0
+    concentration["cumulative_share"] = concentration["share"].cumsum()
+    concentration["share_label"] = concentration["share"].map(lambda x: f"{x:.1%}")
+    st.dataframe(
+        concentration[["category", "revenue", "share_label", "cumulative_share"]].rename(
+            columns={"category": "Category", "revenue": f"Revenue ({currency})",
+                     "share_label": "Sales share", "cumulative_share": "Cumulative share"}
+        ),
+        use_container_width=True, hide_index=True,
+    )
 
-st.markdown("#### Evidence-based business action plan")
-st.caption("These are descriptive signals calculated from the uploaded file, not industry benchmarks, causal findings, or supervised predictions.")
-business_insights = build_uploaded_insights(data)
-if business_insights:
-    for item in business_insights:
-        with st.container(border=True):
-            st.markdown(f"**{item['title']}** · {item['priority'].upper()}")
-            st.write(item["evidence"])
-            st.caption("Suggested experiment: " + item["action"])
-            st.caption("Measure: " + item["success_metric"])
+with customers_tab:
+    section_heading("Customer intelligence", "Understand customer value and lifecycle patterns using transaction-derived RFM groups.")
+    st.caption("Recency is relative to the latest date in the selected data. RFM segments are rule-based descriptions, not churn predictions.")
+    c1, c2 = st.columns([1.25, 1])
+    with c1:
+        fig = px.bar(
+            segment_summary.sort_values("customers"),
+            x="customers", y="segment", orientation="h", color="segment",
+            template=PLOTLY_TEMPLATE,
+        )
+        fig.update_layout(xaxis_title="Customers", yaxis_title=None, showlegend=False)
+        st.plotly_chart(style_chart(fig, height=340), use_container_width=True)
+    with c2:
+        section_heading("Segment contribution", "Customer count and associated historical revenue.")
+        st.dataframe(
+            segment_summary.rename(columns={"segment": "Segment", "customers": "Customers", "revenue": f"Revenue ({currency})"}),
+            use_container_width=True, hide_index=True,
+        )
     st.download_button(
-        "Download business action plan",
-        pd.DataFrame(business_insights).to_csv(index=False).encode("utf-8"),
-        "mokooli_business_action_plan.csv",
+        "↓  Export customer RFM report",
+        rfm[["customer_id", "recency_days", "frequency", "monetary", "avg_order_value", "rfm_score", "segment"]]
+        .to_csv(index=False).encode("utf-8"),
+        "mokooli_customer_rfm.csv",
         "text/csv",
     )
-else:
-    st.info("No business recommendations can be generated from this dataset yet.")
 
-st.markdown("#### Customer intelligence · RFM")
-st.caption("Behavior-based customer groups calculated from uploaded transactions. Recency is relative to the latest date in this file; this is not a supervised churn prediction.")
-rfm_left, rfm_right = st.columns([1, 1])
-with rfm_left:
-    seg_fig = px.bar(segment_summary, x="customers", y="segment", orientation="h", template="plotly_dark")
-    seg_fig.update_traces(marker_color="#40bfae")
-    seg_fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", yaxis={"categoryorder": "total ascending"})
-    st.plotly_chart(seg_fig, use_container_width=True)
-with rfm_right:
-    st.dataframe(segment_summary.sort_values("customers", ascending=False), use_container_width=True, hide_index=True)
-rfm_export = rfm[["customer_id", "recency_days", "frequency", "monetary", "avg_order_value", "rfm_score", "segment"]]
-st.download_button(
-    "Download customer RFM report",
-    rfm_export.to_csv(index=False).encode("utf-8"),
-    "mokooli_customer_rfm.csv",
-    "text/csv",
-)
+with data_tab:
+    section_heading("Data quality & transaction explorer", "Review the validated dataset used by every metric and recommendation.")
+    q1, q2, q3 = st.columns(3)
+    q1.metric("Validated order lines", f"{len(filtered):,}")
+    q2.metric("Date coverage", f"{(end_day - start_day).days + 1:,} days")
+    q3.metric("Validation errors", "0", "Passed")
+    st.success("Data validation passed. Required identifiers, dates and numeric fields are usable for this analysis.")
+    st.markdown("**Validated transaction sample**")
+    st.dataframe(filtered.head(250), use_container_width=True, hide_index=True)
+    report = monthly.copy()
+    report.insert(1, "currency_label", currency)
+    st.download_button(
+        "↓  Export monthly KPI report",
+        report.to_csv(index=False).encode("utf-8"),
+        "mokooli_monthly_kpis.csv",
+        "text/csv",
+    )
 
-st.markdown("#### Data quality & detail")
-st.success(
-    f"Validated {len(data):,} order lines · {data['order_date'].min().date()} to "
-    f"{data['order_date'].max().date()} · no validation errors"
-)
-with st.expander("Preview validated records"):
-    st.dataframe(data.head(100), use_container_width=True)
-
-report = monthly.copy()
-report.insert(1, "currency", currency)
-st.download_button(
-    "Download monthly KPI report",
-    report.to_csv(index=False).encode("utf-8"),
-    "mokooli_monthly_kpis.csv",
-    "text/csv",
-)
-st.caption(
-    "Pilot limitations: no login, tenant separation, persistent storage, live integrations, or production ML scoring. "
-    "Do not upload sensitive personal or payment-card data. Currency is a label only; no FX conversion is performed."
+st.markdown(
+    '<div class="footer-note">* Net sales in this pilot means gross line revenue calculated as quantity × unit price; it is not accounting net revenue. '
+    'Currency is a display label only and no FX conversion is applied. Demo data is synthetic. '
+    'This pilot has no login, tenant isolation, persistence, live integrations or production ML scoring. '
+    'Do not upload sensitive personal or payment-card data.</div>',
+    unsafe_allow_html=True,
 )
