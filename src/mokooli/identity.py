@@ -21,6 +21,7 @@ class IdentityPrincipal:
     issuer: str
     email: str | None = None
     display_name: str | None = None
+    email_verified: bool = False
 
 
 def principal_from_oidc_claims(
@@ -53,4 +54,5 @@ def principal_from_oidc_claims(
         issuer=issuer.rstrip("/"),
         email=email.strip().lower() if isinstance(email, str) and email.strip() else None,
         display_name=display_name.strip() if isinstance(display_name, str) and display_name.strip() else None,
+        email_verified=claims.get("email_verified") is True,
     )
