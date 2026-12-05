@@ -15,6 +15,12 @@ class FakeConnection:
         self.calls = []
         self.transaction_count = 0
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
     @contextmanager
     def transaction(self):
         self.transaction_count += 1
