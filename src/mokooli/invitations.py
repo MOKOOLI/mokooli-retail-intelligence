@@ -6,8 +6,10 @@ Email delivery is intentionally an external post-commit responsibility.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any, Callable
 from uuid import UUID
 
 from mokooli.access_control import WorkspaceMembership
@@ -17,6 +19,7 @@ from mokooli.workspace_admin import (
     INVITABLE_ROLES,
     InvitationSecret,
     issue_invitation_secret,
+    hash_invitation_token,
     normalize_email,
     require_member_management,
 )
@@ -123,3 +126,61 @@ def revoke_invitation(
         metadata={"invitation_id": canonical_id, "status": "revoked"},
     )
     return True
+
+
+
+def accept_invitation(
+    principal: IdentityPrincipal,
+    token: str,
+    *,
+    dsn: str | None = None,
+    connect: Callable[[str], Any] | None = None,
+) -> WorkspaceMembership:
+    """Atomically accept an invitation using a server-validated OIDC principal.
+
+    This operation intentionally does not accept a workspace ID from the
+    browser. The database function resolves the workspace from the locked
+    invitation row and performs membership + invitation + audit writes in
+    one transaction.
+    """
+    if not principal.subject.strip() or not principal.email or not principal.email_verified:
+        raise PermissionError("A verified authenticated email address is required.")
+    connection_string = dsn or os.getenv("DATABASE_URL")
+    if not connection_string:
+        raise RuntimeError("DATABASE_URL is not configured.")
+    if connect is None:
+        try:
+            import psycopg
+        except ImportError as exc:
+            raise RuntimeError("PostgreSQL support is not installed.") from exc
+        connector = psycopg.connect
+    else:
+        connector = connect
+
+    token_hash = hash_invitation_token(token)
+    with connector(connection_string) as connection:
+        with connection.transaction():
+            connection.execute(
+                "SELECT set_config('app.user_id', %s, true)",
+                (principal.subject,),
+            )
+            connection.execute(
+                "SELECT set_config('app.email', %s, true)",
+                (normalize_email(principal.email),),
+            )
+            connection.execute(
+                "SELECT set_config('app.email_verified', %s, true)",
+                ("true",),
+            )
+            row = connection.execute(
+                "SELECT workspace_id, assigned_role FROM accept_workspace_invitation(%s)",
+                (token_hash,),
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("Invitation acceptance returned no membership.")
+            return WorkspaceMembership(
+                workspace_id=str(row[0]),
+                user_id=principal.subject,
+                role=WorkspaceRole(str(row[1])),
+                status="active",
+            )
