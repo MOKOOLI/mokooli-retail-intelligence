@@ -603,7 +603,7 @@ with workspace_tab:
         '<div class="panel"><div class="eyebrow">OWNER PROTECTION</div><div style="font-size:14px;font-weight:700;color:#eaf7f7;margin:8px 0">Last owner protected</div><div style="font-size:11px;color:#91aab8">Invitations cannot grant Owner; the workspace must retain an active owner.</div></div>',
         unsafe_allow_html=True,
     )
-    st.info("Next activation gates: configure a trusted OIDC provider, wire PostgreSQL membership and invitation repositories, configure transactional email, and complete concurrency, rollback and cross-tenant integration tests before enabling member operations.")
+    st.info("Next activation gates: configure the Google OAuth client and Render secrets, wire PostgreSQL membership and invitation repositories, configure transactional email, and complete concurrency, rollback and cross-tenant integration tests before enabling member operations.")
 
 st.markdown(
     '<div class="footer-note">* Gross sales in this pilot means gross line revenue calculated as quantity × unit price; it is not accounting net revenue and does not net refunds or discounts. '
