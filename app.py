@@ -30,6 +30,11 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+@st.cache_data(ttl=30, show_spinner=False)
+def cached_database_health():
+    """Cache the non-sensitive PostgreSQL connectivity check briefly."""
+    return check_database_health()
+
 REQUIRED = {"order_id", "order_date", "customer_id", "product_id", "quantity", "unit_price"}
 CURRENCIES = ["EUR", "USD", "GBP", "IRR", "AED", "Other"]
 PLOTLY_TEMPLATE = "plotly_dark"
@@ -510,11 +515,7 @@ with data_tab:
     )
 
 with workspace_tab:
-    @st.cache_data(ttl=30, show_spinner=False)
-    def _cached_database_health():
-        return check_database_health()
-
-    db_health = _cached_database_health()
+    db_health = cached_database_health()
     if db_health.connected:
         st.success(
             f"PostgreSQL connected · {db_health.database} · runtime role {db_health.role} · "
