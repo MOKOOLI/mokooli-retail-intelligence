@@ -11,7 +11,7 @@ def sample_orders():
             ["O1", "2026-01-01", "A", "Beauty", 10.0],
             ["O2", "2026-02-01", "A", "Home", 40.0],
             ["O3", "2026-01-15", "B", "Home", 20.0],
-            ["O4", "2026-01-20", "C", "Home", 10.0],
+            ["O4", "2025-10-01", "C", "Home", 10.0],
         ],
         columns=["order_id", "order_date", "customer_id", "category", "revenue"],
     )
