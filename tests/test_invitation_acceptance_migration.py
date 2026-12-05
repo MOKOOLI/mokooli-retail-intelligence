@@ -9,7 +9,9 @@ def test_atomic_invitation_acceptance_is_locked_scoped_and_audited():
     assert "security definer" in sql
     assert "set row_security = off" in sql
     assert "rolbypassrls" in sql
-    assert "where token_hash = p_token_hash" in sql
+    assert "where wi.token_hash = p_token_hash" in sql
+    assert "select wi.id, wi.workspace_id, wi.email, wi.role, wi.token_hash" in sql
+    assert "membership.workspace_id = invitation.workspace_id" in sql
     assert "for update" in sql
     assert "invitation.status <> 'pending'" in sql
     assert "invitation.expires_at <= now()" in sql
