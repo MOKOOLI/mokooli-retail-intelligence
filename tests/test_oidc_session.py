@@ -1,0 +1,81 @@
+from types import SimpleNamespace
+
+import pytest
+
+from mokooli.oidc_session import (
+    OIDCConfig,
+    OIDCConfigurationError,
+    load_oidc_config,
+    principal_from_streamlit_user,
+)
+
+
+def valid_secrets():
+    return {
+        "auth": {
+            "redirect_uri": "https://example.com/oauth2callback",
+            "cookie_secret": "long-random-cookie-secret",
+            "client_id": "retail-client",
+            "client_secret": "provider-secret",
+            "server_metadata_url": "https://issuer.example/.well-known/openid-configuration",
+        },
+        "app": {"oidc_issuer": "https://issuer.example"},
+    }
+
+
+def test_absent_oidc_configuration_keeps_unconfigured_pilot_state():
+    assert load_oidc_config({}) is None
+
+
+def test_partial_oidc_configuration_fails_closed():
+    with pytest.raises(OIDCConfigurationError, match="incomplete"):
+        load_oidc_config({"auth": {"client_id": "client"}})
+
+
+def test_complete_oidc_configuration_returns_non_secret_settings():
+    config = load_oidc_config(valid_secrets())
+    assert config == OIDCConfig(issuer="https://issuer.example", audience="retail-client")
+    assert not hasattr(config, "client_secret")
+
+
+def test_authenticated_streamlit_claims_become_principal():
+    user = SimpleNamespace(
+        is_logged_in=True,
+        to_dict=lambda: {
+            "sub": "issuer|user-1",
+            "iss": "https://issuer.example",
+            "aud": "retail-client",
+            "email": "Person@example.com",
+            "email_verified": True,
+            "name": "Person",
+        },
+    )
+    principal = principal_from_streamlit_user(
+        user, OIDCConfig("https://issuer.example", "retail-client")
+    )
+    assert principal.subject == "issuer|user-1"
+    assert principal.email == "person@example.com"
+    assert principal.email_verified is True
+
+
+def test_logged_out_or_missing_claims_are_rejected():
+    config = OIDCConfig("https://issuer.example", "retail-client")
+    with pytest.raises(OIDCConfigurationError, match="authenticated"):
+        principal_from_streamlit_user(SimpleNamespace(is_logged_in=False), config)
+    user = SimpleNamespace(is_logged_in=True, to_dict=lambda: {"sub": "user-1"})
+    with pytest.raises(OIDCConfigurationError, match="failed validation"):
+        principal_from_streamlit_user(user, config)
+
+
+def test_issuer_and_audience_mismatch_are_rejected():
+    config = OIDCConfig("https://issuer.example", "retail-client")
+    user = SimpleNamespace(
+        is_logged_in=True,
+        to_dict=lambda: {
+            "sub": "user-1",
+            "iss": "https://attacker.example",
+            "aud": "other-client",
+        },
+    )
+    with pytest.raises(OIDCConfigurationError):
+        principal_from_streamlit_user(user, config)
