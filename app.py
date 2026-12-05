@@ -16,6 +16,7 @@ import plotly.express as px
 import streamlit as st
 
 from mokooli.uploaded_analytics import build_rfm
+from mokooli.uploaded_insights import build_uploaded_insights
 
 st.set_page_config(page_title="MOKOOLI | Retail Intelligence", page_icon="◈", layout="wide")
 
@@ -235,6 +236,25 @@ for priority, title, evidence, action in signals:
         st.markdown(f"**{title}** · {priority}")
         st.write(evidence)
         st.caption("Suggested next step: " + action)
+
+st.markdown("#### Evidence-based business action plan")
+st.caption("These are descriptive signals calculated from the uploaded file, not industry benchmarks, causal findings, or supervised predictions.")
+business_insights = build_uploaded_insights(data)
+if business_insights:
+    for item in business_insights:
+        with st.container(border=True):
+            st.markdown(f"**{item['title']}** · {item['priority'].upper()}")
+            st.write(item["evidence"])
+            st.caption("Suggested experiment: " + item["action"])
+            st.caption("Measure: " + item["success_metric"])
+    st.download_button(
+        "Download business action plan",
+        pd.DataFrame(business_insights).to_csv(index=False).encode("utf-8"),
+        "mokooli_business_action_plan.csv",
+        "text/csv",
+    )
+else:
+    st.info("No business recommendations can be generated from this dataset yet.")
 
 st.markdown("#### Customer intelligence · RFM")
 st.caption("Behavior-based customer groups calculated from uploaded transactions. Recency is relative to the latest date in this file; this is not a supervised churn prediction.")
