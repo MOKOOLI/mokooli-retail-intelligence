@@ -36,11 +36,12 @@ def test_verified_matching_email_can_accept_invitation():
         expected_issuer="https://issuer.example", expected_audience="client-id",
     )
     membership = validate_invitation_acceptance(
-        principal=principal, invitation_email="person@example.com",
+        principal=principal, workspace_id="workspace-1", invitation_email="person@example.com",
         invitation_role=WorkspaceRole.ANALYST, invitation_status="pending",
         expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
     )
     assert membership.user_id == "issuer|subject-1"
+    assert membership.workspace_id == "workspace-1"
     assert membership.role == WorkspaceRole.ANALYST
 
 
@@ -48,7 +49,7 @@ def test_unverified_or_mismatched_email_cannot_accept():
     unverified = IdentityPrincipal(subject="sub", issuer="https://issuer", email="x@example.com")
     with pytest.raises(AccessDenied, match="verified email"):
         validate_invitation_acceptance(
-            principal=unverified, invitation_email="x@example.com",
+            principal=unverified, workspace_id="workspace-1", invitation_email="x@example.com",
             invitation_role=WorkspaceRole.VIEWER, invitation_status="pending",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
         )
@@ -57,7 +58,7 @@ def test_unverified_or_mismatched_email_cannot_accept():
     )
     with pytest.raises(AccessDenied, match="different email"):
         validate_invitation_acceptance(
-            principal=verified, invitation_email="other@example.com",
+            principal=verified, workspace_id="workspace-1", invitation_email="other@example.com",
             invitation_role=WorkspaceRole.VIEWER, invitation_status="pending",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
         )
@@ -69,13 +70,13 @@ def test_expired_or_revoked_invitation_is_rejected():
     )
     with pytest.raises(AccessDenied, match="expired"):
         validate_invitation_acceptance(
-            principal=principal, invitation_email="x@example.com",
+            principal=principal, workspace_id="workspace-1", invitation_email="x@example.com",
             invitation_role=WorkspaceRole.VIEWER, invitation_status="pending",
             expires_at=datetime.now(timezone.utc) - timedelta(seconds=1),
         )
     with pytest.raises(AccessDenied, match="no longer pending"):
         validate_invitation_acceptance(
-            principal=principal, invitation_email="x@example.com",
+            principal=principal, workspace_id="workspace-1", invitation_email="x@example.com",
             invitation_role=WorkspaceRole.VIEWER, invitation_status="revoked",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
         )
@@ -87,7 +88,7 @@ def test_owner_cannot_be_invited():
     )
     with pytest.raises(AccessDenied, match="cannot be assigned"):
         validate_invitation_acceptance(
-            principal=principal, invitation_email="x@example.com",
+            principal=principal, workspace_id="workspace-1", invitation_email="x@example.com",
             invitation_role=WorkspaceRole.OWNER, invitation_status="pending",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
         )
