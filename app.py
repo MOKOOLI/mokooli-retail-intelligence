@@ -19,6 +19,7 @@ import streamlit as st
 
 from mokooli.uploaded_analytics import build_rfm
 from mokooli.uploaded_insights import build_uploaded_insights
+from mokooli.workspace_overview import build_role_matrix, workspace_capability_status
 
 st.set_page_config(
     page_title="MOKOOLI | Retail Intelligence",
@@ -368,8 +369,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-overview_tab, insights_tab, customers_tab, data_tab = st.tabs(
-    ["◈  Executive overview", "✦  Business opportunities", "◎  Customer intelligence", "▤  Data explorer"]
+overview_tab, insights_tab, customers_tab, data_tab, workspace_tab = st.tabs(
+    ["◈  Executive overview", "✦  Business opportunities", "◎  Customer intelligence", "▤  Data explorer", "⌘  Workspace & governance"]
 )
 
 with overview_tab:
@@ -495,6 +496,44 @@ with data_tab:
         "mokooli_monthly_kpis.csv",
         "text/csv",
     )
+
+with workspace_tab:
+    section_heading("Workspace & governance", "A transparent view of the access model and the controls that must be activated before team collaboration.")
+    st.warning(
+        "Workspace administration is currently a design and policy foundation. "
+        "This pilot has no live sign-in, member directory, invitation delivery, audit event stream or database-backed workspace."
+    )
+    status_rows = workspace_capability_status()
+    status_columns = st.columns(3)
+    for index, item in enumerate(status_rows):
+        with status_columns[index % 3]:
+            st.markdown(
+                f'<div class="panel"><div class="eyebrow">{html.escape(item["Capability"])}</div>'
+                f'<div style="font-size:14px;font-weight:750;color:#eaf7f7;margin:9px 0">{html.escape(item["Status"])}</div>'
+                f'<div style="font-size:11px;color:#91aab8;line-height:1.55">{html.escape(item["Detail"])}</div></div>',
+                unsafe_allow_html=True,
+            )
+    section_heading("Role-based access model", "The table is generated from the same permission policy used by the authorization layer.")
+    st.dataframe(
+        pd.DataFrame(build_role_matrix()),
+        use_container_width=True,
+        hide_index=True,
+    )
+    section_heading("Invitation security policy", "The underlying service primitives enforce the following rules; no invitation can be sent from this pilot yet.")
+    invite_a, invite_b, invite_c = st.columns(3)
+    invite_a.markdown(
+        '<div class="panel"><div class="eyebrow">TOKEN HANDLING</div><div style="font-size:14px;font-weight:700;color:#eaf7f7;margin:8px 0">One-time secret</div><div style="font-size:11px;color:#91aab8">Cryptographically random token; only its SHA-256 digest is intended for database storage.</div></div>',
+        unsafe_allow_html=True,
+    )
+    invite_b.markdown(
+        '<div class="panel"><div class="eyebrow">INVITATION WINDOW</div><div style="font-size:14px;font-weight:700;color:#eaf7f7;margin:8px 0">7 days default</div><div style="font-size:11px;color:#91aab8">Expiry is enforced, with a maximum configured lifetime of 30 days.</div></div>',
+        unsafe_allow_html=True,
+    )
+    invite_c.markdown(
+        '<div class="panel"><div class="eyebrow">OWNER PROTECTION</div><div style="font-size:14px;font-weight:700;color:#eaf7f7;margin:8px 0">Last owner protected</div><div style="font-size:11px;color:#91aab8">Invitations cannot grant Owner; the workspace must retain an active owner.</div></div>',
+        unsafe_allow_html=True,
+    )
+    st.info("Next activation gates: configure a trusted OIDC provider, wire PostgreSQL membership and invitation repositories, configure transactional email, apply reviewed migrations, then add real audit writes and cross-tenant integration tests.")
 
 st.markdown(
     '<div class="footer-note">* Net sales in this pilot means gross line revenue calculated as quantity × unit price; it is not accounting net revenue. '
