@@ -69,10 +69,12 @@ oidc_issuer = "https://YOUR-IDENTITY-PROVIDER"
 ```
 
 Register the exact redirect URI with the identity provider. The `client_id`
-is also the expected OIDC audience. Streamlit's OIDC implementation owns
-discovery, state/nonce handling, token validation and its signed session;
-the application adapter checks issuer, audience and subject before creating
-an application principal. Provider-specific setup is intentionally not
+is also the expected OIDC audience. Streamlit's OIDC implementation owns discovery, state/nonce handling and
+identity-token signature validation. The application adapter checks issuer,
+audience, subject, and numeric issuance/expiration times before creating an
+application principal. Streamlit documents that token issuance and expiration
+are not automatically enforced by its user object, so the adapter explicitly
+rejects expired or future-issued tokens. Provider-specific setup is intentionally not
 invented or enabled until the provider and its credentials are supplied.
 
 The current service does not yet provision a first Owner or resolve workspace
