@@ -65,7 +65,7 @@ def test_logged_out_or_missing_claims_are_rejected():
     with pytest.raises(OIDCConfigurationError, match="authenticated"):
         principal_from_streamlit_user(SimpleNamespace(is_logged_in=False), config)
     user = SimpleNamespace(is_logged_in=True, to_dict=lambda: {"sub": "user-1"})
-    with pytest.raises(OIDCConfigurationError, match="failed validation"):
+    with pytest.raises(OIDCConfigurationError, match="numeric iat and exp"):
         principal_from_streamlit_user(user, config)
 
 
