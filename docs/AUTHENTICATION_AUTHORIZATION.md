@@ -6,7 +6,7 @@ The application is still a single-user Streamlit pilot. This change adds a teste
 
 ## OIDC integration contract
 
-Use Streamlit's server-side OIDC sign-in (st.login / st.user / st.logout) with a provider configured in Streamlit secrets. The OIDC provider is intentionally not hard-coded: the deployment owner must choose and configure the provider, callback URL, client ID, client secret, issuer metadata, and cookie secret in the hosting environment. Never commit secrets.
+Use Streamlit's server-side OIDC sign-in (st.login / st.user / st.logout) with a provider configured in Streamlit secrets. Google is the selected OIDC provider. Configure its OAuth web client, callback URL, client ID, client secret, Google discovery URL, and cookie secret in the hosting environment. Never commit secrets.
 
 After Streamlit reports an authenticated session:
 
@@ -53,8 +53,7 @@ than silently reverting to the public pilot. Authenticated users are limited
 to synthetic demo data until a database-backed workspace membership and
 tenant-aware repository flow is activated.
 
-Configure a Streamlit secrets file on the Render service (use Render Secret
-Files; do not commit it). Example:
+Configure a Streamlit secrets file at `.streamlit/secrets.toml` using a Render Secret File (do not commit it). Google Cloud must have this exact Authorized redirect URI: `https://mokooli-retail-intelligence-pilot.onrender.com/oauth2callback`. Example:
 
 ```toml
 [auth]
@@ -62,20 +61,15 @@ redirect_uri = "https://YOUR-RENDER-HOST/oauth2callback"
 cookie_secret = "GENERATE-A-LONG-RANDOM-SECRET"
 client_id = "YOUR-OIDC-CLIENT-ID"
 client_secret = "YOUR-OIDC-CLIENT-SECRET"
-server_metadata_url = "https://YOUR-IDENTITY-PROVIDER/.well-known/openid-configuration"
-
-[app]
-oidc_issuer = "https://YOUR-IDENTITY-PROVIDER"
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
 ```
 
-Register the exact redirect URI with the identity provider. The `client_id`
-is also the expected OIDC audience. Streamlit's OIDC implementation owns discovery, state/nonce handling and
+In Google Cloud Console, configure the OAuth consent screen and create an OAuth Client ID of type Web application. Add the exact redirect URI shown above under Authorized redirect URIs. Store the generated Client ID and Client Secret in this file. Generate a long random `cookie_secret`. The `client_id` is also the expected OIDC audience. Streamlit's OIDC implementation owns discovery, state/nonce handling and
 identity-token signature validation. The application adapter checks issuer,
 audience, subject, and numeric issuance/expiration times before creating an
 application principal. Streamlit documents that token issuance and expiration
 are not automatically enforced by its user object, so the adapter explicitly
-rejects expired or future-issued tokens. Provider-specific setup is intentionally not
-invented or enabled until the provider and its credentials are supplied.
+rejects expired or future-issued tokens. The Google discovery URL and issuer are fixed in the application; the app fails closed if any required secret is missing or the discovery URL differs.
 
 The current service does not yet provision a first Owner or resolve workspace
 memberships in the UI. Therefore, enabling OIDC does not enable customer data
