@@ -1,5 +1,5 @@
 -- MOKOOLI Retail Intelligence — atomic invitation acceptance
--- Apply after migrations 001–003 using a trusted migration principal.
+-- Apply after migrations 001–003 using a dedicated non-login BYPASSRLS function-owner role with narrowly scoped table privileges.
 --
 -- IMPORTANT: FORCE ROW LEVEL SECURITY is enabled on these tables. The
 -- SECURITY DEFINER function owner must be a dedicated, non-login BYPASSRLS
@@ -11,7 +11,7 @@ DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_roles
-        WHERE rolname = current_user AND (rolbypassrls OR rolsuper)
+        WHERE rolname = current_user AND rolbypassrls
     ) THEN
         RAISE EXCEPTION
             'Migration must be applied by a BYPASSRLS role so the narrowly scoped acceptance function can operate under FORCE RLS';
