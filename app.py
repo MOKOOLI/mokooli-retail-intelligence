@@ -18,7 +18,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from mokooli.uploaded_analytics import build_rfm
+from mokooli.uploaded_analytics import build_cohort_retention, build_rfm
 from mokooli.uploaded_insights import build_uploaded_insights
 from mokooli.filters import filter_order_lines
 from mokooli.database_health import check_database_health
@@ -536,6 +536,30 @@ with customers_tab:
         "mokooli_customer_rfm.csv",
         "text/csv",
     )
+
+    section_heading("Monthly cohort retention", "The percentage of each first-purchase cohort that placed at least one order in each subsequent calendar month.")
+    cohort_retention = build_cohort_retention(filtered)
+    if cohort_retention.empty:
+        st.info("There is not enough transaction history to build a cohort retention matrix.")
+    else:
+        fig = px.imshow(
+            cohort_retention,
+            text_auto=".0%",
+            aspect="auto",
+            color_continuous_scale=["#102532", "#23636b", "#72dfd0"],
+            zmin=0,
+            zmax=1,
+            labels={"x": "Months since first purchase", "y": "Acquisition cohort", "color": "Active customers"},
+        )
+        fig.update_layout(coloraxis_colorbar={"tickformat": ".0%"})
+        st.plotly_chart(style_chart(fig, height=max(300, 58 * len(cohort_retention))), use_container_width=True)
+        st.caption("Month 0 is 100% by definition. Blank cells are future months not yet observed in the uploaded dataset; they are not zero retention. This descriptive view is not a fixed 30/60-day retention metric.")
+        st.download_button(
+            "↓  Export cohort retention matrix",
+            cohort_retention.to_csv().encode("utf-8"),
+            "mokooli_cohort_retention.csv",
+            "text/csv",
+        )
 
 with data_tab:
     section_heading("Data quality & transaction explorer", "Review the validated dataset used by every metric and recommendation.")
