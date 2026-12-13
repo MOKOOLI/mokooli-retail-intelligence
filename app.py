@@ -19,6 +19,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from mokooli.uploaded_analytics import build_cohort_retention, build_rfm
+from mokooli.customer_actions import build_customer_action_plan
 from mokooli.uploaded_insights import build_uploaded_insights
 from mokooli.filters import filter_order_lines
 from mokooli.database_health import check_database_health
@@ -560,6 +561,38 @@ with customers_tab:
             "mokooli_cohort_retention.csv",
             "text/csv",
         )
+
+
+    section_heading("Customer action center", "Turn rule-based RFM segments into a prioritized, exportable worklist.")
+    action_plan = build_customer_action_plan(rfm)
+    high_priority = int(action_plan["priority"].eq("high").sum()) if not action_plan.empty else 0
+    a1, a2, a3 = st.columns(3)
+    a1.metric("Customers in worklist", f"{len(action_plan):,}")
+    a2.metric("High-priority follow-up", f"{high_priority:,}")
+    a3.metric("Segments covered", f"{action_plan["segment"].nunique():,}" if not action_plan.empty else "0")
+    st.caption("Priority is a deterministic operational rule based on the RFM segment; it is not a predicted churn probability. Validate contact permissions and customer preferences before outreach.")
+    st.dataframe(
+        action_plan.rename(columns={
+            "customer_id": "Customer ID",
+            "segment": "RFM segment",
+            "priority": "Priority",
+            "recency_days": "Recency (days)",
+            "frequency": "Orders",
+            "monetary": f"Historical revenue ({currency})",
+            "avg_order_value": f"Average order value ({currency})",
+            "rfm_score": "RFM score",
+            "recommended_action": "Suggested next action",
+            "reason": "Why this action",
+        }),
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.download_button(
+        "↓  Export customer action worklist",
+        action_plan.to_csv(index=False).encode("utf-8"),
+        "mokooli_customer_action_worklist.csv",
+        "text/csv",
+    )
 
 with data_tab:
     section_heading("Data quality & transaction explorer", "Review the validated dataset used by every metric and recommendation.")
