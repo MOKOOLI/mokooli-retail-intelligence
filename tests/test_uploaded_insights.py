@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from mokooli.uploaded_insights import build_uploaded_insights
+from mokooli.uploaded_insights import _cohort_repeat_summary, build_uploaded_insights
 
 
 def sample_orders():
@@ -40,3 +40,38 @@ def test_negative_revenue_is_rejected():
     frame.loc[0, "revenue"] = -1
     with pytest.raises(ValueError, match="Revenue cannot be negative"):
         build_uploaded_insights(frame)
+
+
+def test_cohort_summary_uses_first_purchase_month_and_distinct_orders():
+    rows = []
+    # January cohort: 2 of 5 customers repeat.
+    for index in range(5):
+        rows.append([f"J{index}", f"2026-01-{index + 1:02d}", f"JA{index}"])
+    rows.extend([["JX1", "2026-02-01", "JA0"], ["JX2", "2026-02-02", "JA1"]])
+    # February cohort: 4 of 5 customers repeat.
+    for index in range(5):
+        rows.append([f"F{index}", f"2026-02-{index + 1:02d}", f"FB{index}"])
+    rows.extend([[f"FX{index}", "2026-03-01", f"FB{index}"] for index in range(4)])
+    frame = pd.DataFrame(rows, columns=["order_id", "order_date", "customer_id"])
+
+    result = _cohort_repeat_summary(frame)
+
+    assert result is not None
+    assert result["cohort_month"] == "2026-01"
+    assert result["customers"] == 5
+    assert result["repeat_customers"] == 2
+    assert result["repeat_rate"] == pytest.approx(0.4)
+    assert result["eligible_cohorts"] == 2
+
+
+def test_cohort_summary_suppresses_small_or_single_cohort_samples():
+    frame = pd.DataFrame(
+        [["O1", "2026-01-01", "A"], ["O2", "2026-02-01", "A"]],
+        columns=["order_id", "order_date", "customer_id"],
+    )
+    assert _cohort_repeat_summary(frame) is None
+
+
+def test_cohort_minimum_size_must_be_positive():
+    with pytest.raises(ValueError, match="at least one"):
+        _cohort_repeat_summary(sample_orders(), min_cohort_size=0)
