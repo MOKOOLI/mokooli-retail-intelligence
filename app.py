@@ -569,7 +569,7 @@ with customers_tab:
     a1, a2, a3 = st.columns(3)
     a1.metric("Customers in worklist", f"{len(action_plan):,}")
     a2.metric("High-priority follow-up", f"{high_priority:,}")
-    a3.metric("Segments covered", f"{action_plan["segment"].nunique():,}" if not action_plan.empty else "0")
+    a3.metric("Segments covered", f"{action_plan['segment'].nunique():,}" if not action_plan.empty else "0")
     st.caption("Priority is a deterministic operational rule based on the RFM segment; it is not a predicted churn probability. Validate contact permissions and customer preferences before outreach.")
     st.dataframe(
         action_plan.rename(columns={
