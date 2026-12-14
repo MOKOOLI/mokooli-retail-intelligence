@@ -13,7 +13,6 @@ def sample_orders():
         ],
         columns=["order_id", "customer_id", "product_id", "quantity", "unit_price", "unit_cost"],
     ).assign(category=["Home", "Beauty", "Home"])
-    )
 
 
 def test_profitability_aggregates_gross_profit_by_product_and_customer():
