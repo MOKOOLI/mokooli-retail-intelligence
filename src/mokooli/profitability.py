@@ -21,6 +21,9 @@ def build_profitability(order_lines: pd.DataFrame) -> dict[str, pd.DataFrame]:
             + ", ".join(sorted(missing))
         )
     df = order_lines[list(_REQUIRED)].copy()
+    if "category" in order_lines.columns:
+        df["category"] = order_lines["category"].fillna("Uncategorized").astype(str).str.strip()
+        df["category"] = df["category"].replace("", "Uncategorized")
     if df.empty:
         empty = pd.DataFrame()
         return {"products": empty, "customers": empty.copy()}
@@ -39,6 +42,9 @@ def build_profitability(order_lines: pd.DataFrame) -> dict[str, pd.DataFrame]:
     df["revenue"] = df["quantity"] * df["unit_price"]
     df["cost"] = df["quantity"] * df["unit_cost"]
     df["gross_profit"] = df["revenue"] - df["cost"]
+    calculated = df[["revenue", "cost", "gross_profit"]].to_numpy(dtype=float)
+    if not np.isfinite(calculated).all():
+        raise ValueError("Profitability calculation produced a non-finite value.")
 
     def aggregate(by: str) -> pd.DataFrame:
         result = df.groupby(by, as_index=False).agg(
@@ -53,4 +59,9 @@ def build_profitability(order_lines: pd.DataFrame) -> dict[str, pd.DataFrame]:
         )
         return result.sort_values("gross_profit", ascending=False).reset_index(drop=True)
 
-    return {"products": aggregate("product_id"), "customers": aggregate("customer_id")}
+    category_profit = aggregate("category") if "category" in df.columns else pd.DataFrame()
+    return {
+        "products": aggregate("product_id"),
+        "customers": aggregate("customer_id"),
+        "categories": category_profit,
+    }
