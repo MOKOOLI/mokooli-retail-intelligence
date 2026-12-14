@@ -642,6 +642,22 @@ with customers_tab:
                     use_container_width=True,
                     hide_index=True,
                 )
+            category_profit = profitability.get("categories", pd.DataFrame())
+            if not category_profit.empty:
+                section_heading("Category gross profit", "Compare category contribution after supplied unit costs.")
+                st.dataframe(
+                    category_profit.rename(columns={
+                        "category": "Category",
+                        "revenue": f"Revenue ({currency})",
+                        "estimated_cost": f"Estimated cost ({currency})",
+                        "gross_profit": f"Gross profit ({currency})",
+                        "units_sold": "Units sold",
+                        "orders": "Orders",
+                        "gross_margin_pct": "Gross margin (%)",
+                    }),
+                    use_container_width=True,
+                    hide_index=True,
+                )
             st.download_button(
                 "↓  Export product profitability",
                 product_profit.to_csv(index=False).encode("utf-8"),
