@@ -21,6 +21,7 @@ import streamlit as st
 from mokooli.uploaded_analytics import build_cohort_retention, build_rfm
 from mokooli.customer_actions import build_customer_action_plan
 from mokooli.profitability import build_profitability
+from mokooli.inventory_intelligence import build_inventory_intelligence
 from mokooli.uploaded_insights import build_uploaded_insights
 from mokooli.filters import filter_order_lines
 from mokooli.database_health import check_database_health
@@ -438,8 +439,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-overview_tab, insights_tab, customers_tab, data_tab, workspace_tab = st.tabs(
-    ["◈  Executive overview", "✦  Business opportunities", "◎  Customer intelligence", "▤  Data explorer", "⌘  Workspace & governance"]
+overview_tab, insights_tab, customers_tab, inventory_tab, data_tab, workspace_tab = st.tabs(
+    ["◈  Executive overview", "✦  Business opportunities", "◎  Customer intelligence", "▦  Inventory intelligence", "▤  Data explorer", "⌘  Workspace & governance"]
 )
 
 with overview_tab:
@@ -673,6 +674,74 @@ with customers_tab:
             st.caption("*Gross profit here is revenue minus supplied unit_cost × quantity. It excludes overhead, shipping, tax, discounts, returns and other unprovided adjustments; it is not accounting net profit.")
         except ValueError as exc:
             st.error(f"Profitability data could not be calculated: {exc}")
+
+with inventory_tab:
+    section_heading(
+        "Inventory & demand intelligence",
+        "Sales-history demand signals with optional stock coverage and lead-time replenishment checks.",
+    )
+    try:
+        inventory = build_inventory_intelligence(filtered)
+        if inventory.empty:
+            st.info("No product demand records are available in the selected period.")
+        else:
+            accelerating = int(inventory["demand_signal"].eq("Demand accelerating").sum())
+            volatile = int(inventory["demand_signal"].eq("Intermittent / volatile").sum())
+            i1, i2, i3 = st.columns(3)
+            i1.metric("Products analysed", f"{len(inventory):,}")
+            i2.metric("Demand accelerating", f"{accelerating:,}")
+            i3.metric("Intermittent / volatile", f"{volatile:,}")
+            chart_data = inventory.sort_values("avg_daily_demand", ascending=False).head(12).sort_values("avg_daily_demand")
+            fig = px.bar(
+                chart_data,
+                x="avg_daily_demand",
+                y="product_id",
+                orientation="h",
+                color="demand_signal",
+                template=PLOTLY_TEMPLATE,
+            )
+            fig.update_layout(xaxis_title="Average daily units sold", yaxis_title="Product")
+            st.plotly_chart(style_chart(fig, height=390), use_container_width=True)
+            display = inventory.rename(columns={
+                "product_id": "Product",
+                "units_sold": "Units sold",
+                "active_days": "Selling days",
+                "days_in_window": "Calendar days",
+                "avg_daily_demand": "Avg daily demand",
+                "recent_14d_avg_daily": "Recent 14d avg/day",
+                "prior_14d_avg_daily": "Prior 14d avg/day",
+                "demand_change_pct": "Demand change (%)",
+                "daily_demand_cv": "Demand variability (CV)",
+                "demand_signal": "Demand signal",
+                "stock_on_hand": "Stock on hand",
+                "lead_time_days": "Lead time (days)",
+                "days_of_cover": "Days of cover",
+                "reorder_point_units": "Lead-time demand units",
+                "replenishment_status": "Replenishment status",
+            })
+            st.dataframe(display, use_container_width=True, hide_index=True)
+            st.download_button(
+                "↓  Export inventory demand signals",
+                inventory.to_csv(index=False).encode("utf-8"),
+                "mokooli_inventory_demand_signals.csv",
+                "text/csv",
+            )
+            if not {"stock_on_hand", "lead_time_days"}.issubset(filtered.columns):
+                st.info(
+                    "Replenishment is not assessed. Add both stock_on_hand and lead_time_days columns "
+                    "to each product's order-line records; sales history alone cannot reveal current stock."
+                )
+            else:
+                review_count = int(inventory["replenishment_status"].eq("Review replenishment").sum())
+                st.metric("Products at / below lead-time demand", f"{review_count:,}")
+            st.caption(
+                "Demand signals are descriptive, not forecasts. Recent momentum compares the latest 14 calendar days "
+                "with the preceding 14 days; average demand uses the full selected date span. "
+                "The simple lead-time demand threshold excludes safety stock, open purchase orders, seasonality, "
+                "minimum order quantities and supplier constraints."
+            )
+    except ValueError as exc:
+        st.error(f"Inventory intelligence could not be calculated: {exc}")
 
 with data_tab:
     section_heading("Data quality & transaction explorer", "Review the validated dataset used by every metric and recommendation.")
