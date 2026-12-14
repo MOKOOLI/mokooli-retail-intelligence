@@ -12,6 +12,7 @@ def sample_orders():
             ["O2", "C2", "P1", 1, 100.0, 70.0],
         ],
         columns=["order_id", "customer_id", "product_id", "quantity", "unit_price", "unit_cost"],
+    ).assign(category=["Home", "Beauty", "Home"])
     )
 
 
@@ -25,6 +26,8 @@ def test_profitability_aggregates_gross_profit_by_product_and_customer():
     assert p1["gross_profit"] == 110.0
     assert p1["gross_margin_pct"] == pytest.approx(36.6666667)
     assert c1["gross_profit"] == 110.0
+    home = result["categories"].set_index("category").loc["Home"]
+    assert home["gross_profit"] == 110.0
 
 
 def test_profitability_requires_unit_cost():
@@ -53,3 +56,12 @@ def test_profitability_empty_data_returns_empty_tables():
 
     assert result["products"].empty
     assert result["customers"].empty
+
+
+
+def test_profitability_rejects_overflow_in_derived_values():
+    frame = sample_orders()
+    frame.loc[0, "quantity"] = 1e308
+    frame.loc[0, "unit_price"] = 1e308
+    with pytest.raises(ValueError, match="non-finite"):
+        build_profitability(frame)
