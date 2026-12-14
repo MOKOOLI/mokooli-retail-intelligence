@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - main
-      - feat/business-insights-engine
+      - "feat/**"
   pull_request:
     branches:
       - main
+      - "feat/**"
   workflow_dispatch:
 
 permissions:

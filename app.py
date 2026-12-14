@@ -18,7 +18,10 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from mokooli.uploaded_analytics import build_rfm
+from mokooli.uploaded_analytics import build_cohort_retention, build_rfm
+from mokooli.customer_actions import build_customer_action_plan
+from mokooli.profitability import build_profitability
+from mokooli.inventory_intelligence import build_inventory_intelligence
 from mokooli.uploaded_insights import build_uploaded_insights
 from mokooli.filters import filter_order_lines
 from mokooli.database_health import check_database_health
@@ -92,6 +95,7 @@ def demo_data() -> pd.DataFrame:
             "product_id": [f"P{int(x):03d}" for x in rng.integers(1, 120, n)],
             "quantity": rng.integers(1, 5, n),
             "unit_price": np.round(rng.lognormal(3.2, 0.75, n), 2),
+            "unit_cost": np.round(rng.lognormal(2.7, 0.65, n), 2),
             "category": rng.choice(["Electronics", "Home", "Beauty", "Sports", "Fashion"], n),
             "country": rng.choice(["Germany", "France", "Netherlands", "Austria"], n),
         }
@@ -101,13 +105,13 @@ def demo_data() -> pd.DataFrame:
 def sample_csv() -> bytes:
     sample = pd.DataFrame(
         [
-            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-01", 2, 19.90, "Home", "DE"],
-            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-02", 1, 9.50, "Beauty", "DE"],
-            ["ORD-1002", "2026-11-03", "CUS-02", "SKU-01", 1, 19.90, "Home", "FR"],
+            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-01", 2, 19.90, 11.00, "Home", "DE"],
+            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-02", 1, 9.50, 4.50, "Beauty", "DE"],
+            ["ORD-1002", "2026-11-03", "CUS-02", "SKU-01", 1, 19.90, 11.00, "Home", "FR"],
         ],
         columns=[
             "order_id", "order_date", "customer_id", "product_id",
-            "quantity", "unit_price", "category", "country",
+            "quantity", "unit_price", "unit_cost", "category", "country",
         ],
     )
     return sample.to_csv(index=False).encode("utf-8")
@@ -130,6 +134,8 @@ def validate_orders(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     df["order_date"] = pd.to_datetime(df["order_date"], errors="coerce", utc=True)
     for col in ("quantity", "unit_price"):
         df[col] = pd.to_numeric(df[col], errors="coerce")
+    if "unit_cost" in df.columns:
+        df["unit_cost"] = pd.to_numeric(df["unit_cost"], errors="coerce")
 
     if df["order_date"].isna().any():
         errors.append("Invalid or empty order_date values found.")
@@ -141,6 +147,12 @@ def validate_orders(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
         errors.append("quantity must be greater than zero.")
     if (df["unit_price"].dropna() < 0).any():
         errors.append("unit_price cannot be negative.")
+    if "unit_cost" in df.columns and df["unit_cost"].isna().any():
+        errors.append("unit_cost contains non-numeric or empty values; remove the column or provide valid costs.")
+    if "unit_cost" in df.columns and not np.isfinite(df["unit_cost"].dropna().to_numpy(dtype=float)).all():
+        errors.append("unit_cost must contain finite values.")
+    if "unit_cost" in df.columns and (df["unit_cost"].dropna() < 0).any():
+        errors.append("unit_cost cannot be negative.")
 
     if errors:
         return df, errors
@@ -321,7 +333,7 @@ with st.sidebar:
     st.markdown('<div class="eyebrow">DATA CONTRACT</div>', unsafe_allow_html=True)
     st.caption("Required fields")
     st.code("order_id · order_date\ncustomer_id · product_id\nquantity · unit_price", language=None)
-    st.caption("One row per order line. Repeated order IDs are expected.")
+    st.caption("One row per order line. Repeated order IDs are expected. Optional: unit_cost for gross-profit analysis.")
     st.markdown(
         f'<div class="footer-note">{"PILOT BUILD · SINGLE-USER MODE<br/>No login, tenant separation or persistent storage is enabled." if oidc_config is None else "OIDC IDENTITY VERIFIED<br/>Workspace membership and tenant data access are not yet enabled."}</div>',
         unsafe_allow_html=True,
@@ -427,8 +439,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-overview_tab, insights_tab, customers_tab, data_tab, workspace_tab = st.tabs(
-    ["◈  Executive overview", "✦  Business opportunities", "◎  Customer intelligence", "▤  Data explorer", "⌘  Workspace & governance"]
+overview_tab, insights_tab, customers_tab, inventory_tab, data_tab, workspace_tab = st.tabs(
+    ["◈  Executive overview", "✦  Business opportunities", "◎  Customer intelligence", "▦  Inventory intelligence", "▤  Data explorer", "⌘  Workspace & governance"]
 )
 
 with overview_tab:
@@ -536,6 +548,200 @@ with customers_tab:
         "mokooli_customer_rfm.csv",
         "text/csv",
     )
+
+    section_heading("Monthly cohort retention", "The percentage of each first-purchase cohort that placed at least one order in each subsequent calendar month.")
+    cohort_retention = build_cohort_retention(filtered)
+    if cohort_retention.empty:
+        st.info("There is not enough transaction history to build a cohort retention matrix.")
+    else:
+        fig = px.imshow(
+            cohort_retention,
+            text_auto=".0%",
+            aspect="auto",
+            color_continuous_scale=["#102532", "#23636b", "#72dfd0"],
+            zmin=0,
+            zmax=1,
+            labels={"x": "Months since first purchase", "y": "Acquisition cohort", "color": "Active customers"},
+        )
+        fig.update_layout(coloraxis_colorbar={"tickformat": ".0%"})
+        st.plotly_chart(style_chart(fig, height=max(300, 58 * len(cohort_retention))), use_container_width=True)
+        st.caption("Month 0 is 100% by definition. Blank cells are future months not yet observed in the uploaded dataset; they are not zero retention. This descriptive view is not a fixed 30/60-day retention metric.")
+        st.download_button(
+            "↓  Export cohort retention matrix",
+            cohort_retention.to_csv().encode("utf-8"),
+            "mokooli_cohort_retention.csv",
+            "text/csv",
+        )
+
+
+    section_heading("Customer action center", "Turn rule-based RFM segments into a prioritized, exportable worklist.")
+    action_plan = build_customer_action_plan(rfm)
+    high_priority = int(action_plan["priority"].eq("high").sum()) if not action_plan.empty else 0
+    a1, a2, a3 = st.columns(3)
+    a1.metric("Customers in worklist", f"{len(action_plan):,}")
+    a2.metric("High-priority follow-up", f"{high_priority:,}")
+    a3.metric("Segments covered", f"{action_plan['segment'].nunique():,}" if not action_plan.empty else "0")
+    st.caption("Priority is a deterministic operational rule based on the RFM segment; it is not a predicted churn probability. Validate contact permissions and customer preferences before outreach.")
+    st.dataframe(
+        action_plan.rename(columns={
+            "customer_id": "Customer ID",
+            "segment": "RFM segment",
+            "priority": "Priority",
+            "recency_days": "Recency (days)",
+            "frequency": "Orders",
+            "monetary": f"Historical revenue ({currency})",
+            "avg_order_value": f"Average order value ({currency})",
+            "rfm_score": "RFM score",
+            "recommended_action": "Suggested next action",
+            "reason": "Why this action",
+        }),
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.download_button(
+        "↓  Export customer action worklist",
+        action_plan.to_csv(index=False).encode("utf-8"),
+        "mokooli_customer_action_worklist.csv",
+        "text/csv",
+    )
+
+    section_heading("Profitability intelligence", "Compare gross profit by product and customer when unit-cost data is supplied.")
+    if "unit_cost" not in filtered.columns:
+        st.info("Profitability is unavailable for this upload because unit_cost was not provided. Add unit_cost per order line to the CSV template to unlock gross-profit analysis.")
+    else:
+        try:
+            profitability = build_profitability(filtered)
+            product_profit = profitability["products"]
+            customer_profit = profitability["customers"]
+            total_sales = float(product_profit["revenue"].sum())
+            total_profit = float(product_profit["gross_profit"].sum())
+            gross_margin = total_profit / total_sales * 100 if total_sales else 0.0
+            p1, p2, p3 = st.columns(3)
+            p1.metric("Gross profit*", money(total_profit, currency))
+            p2.metric("Gross margin*", f"{gross_margin:.1f}%")
+            p3.metric("Products with cost data", f"{len(product_profit):,}")
+            left_profit, right_profit = st.columns(2)
+            with left_profit:
+                section_heading("Product gross profit", "Highest gross-profit contributors in the selected dataset.")
+                top_products = product_profit.head(10).sort_values("gross_profit")
+                fig = px.bar(top_products, x="gross_profit", y="product_id", orientation="h", template=PLOTLY_TEMPLATE)
+                fig.update_traces(marker_color="#55bfae")
+                fig.update_layout(xaxis_title=f"Gross profit ({currency})", yaxis_title="Product")
+                st.plotly_chart(style_chart(fig, height=340), use_container_width=True)
+            with right_profit:
+                section_heading("Customer gross profit", "Historical gross profit attributed to each customer.")
+                st.dataframe(
+                    customer_profit.head(20).rename(columns={
+                        "customer_id": "Customer ID",
+                        "revenue": f"Revenue ({currency})",
+                        "estimated_cost": f"Estimated cost ({currency})",
+                        "gross_profit": f"Gross profit ({currency})",
+                        "units_sold": "Units sold",
+                        "orders": "Orders",
+                        "gross_margin_pct": "Gross margin (%)",
+                    }),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            category_profit = profitability.get("categories", pd.DataFrame())
+            if not category_profit.empty:
+                section_heading("Category gross profit", "Compare category contribution after supplied unit costs.")
+                st.dataframe(
+                    category_profit.rename(columns={
+                        "category": "Category",
+                        "revenue": f"Revenue ({currency})",
+                        "estimated_cost": f"Estimated cost ({currency})",
+                        "gross_profit": f"Gross profit ({currency})",
+                        "units_sold": "Units sold",
+                        "orders": "Orders",
+                        "gross_margin_pct": "Gross margin (%)",
+                    }),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            st.download_button(
+                "↓  Export product profitability",
+                product_profit.to_csv(index=False).encode("utf-8"),
+                "mokooli_product_profitability.csv",
+                "text/csv",
+            )
+            st.download_button(
+                "↓  Export customer profitability",
+                customer_profit.to_csv(index=False).encode("utf-8"),
+                "mokooli_customer_profitability.csv",
+                "text/csv",
+            )
+            st.caption("*Gross profit here is revenue minus supplied unit_cost × quantity. It excludes overhead, shipping, tax, discounts, returns and other unprovided adjustments; it is not accounting net profit.")
+        except ValueError as exc:
+            st.error(f"Profitability data could not be calculated: {exc}")
+
+with inventory_tab:
+    section_heading(
+        "Inventory & demand intelligence",
+        "Sales-history demand signals with optional stock coverage and lead-time replenishment checks.",
+    )
+    try:
+        inventory = build_inventory_intelligence(filtered)
+        if inventory.empty:
+            st.info("No product demand records are available in the selected period.")
+        else:
+            accelerating = int(inventory["demand_signal"].eq("Demand accelerating").sum())
+            volatile = int(inventory["demand_signal"].eq("Intermittent / volatile").sum())
+            i1, i2, i3 = st.columns(3)
+            i1.metric("Products analysed", f"{len(inventory):,}")
+            i2.metric("Demand accelerating", f"{accelerating:,}")
+            i3.metric("Intermittent / volatile", f"{volatile:,}")
+            chart_data = inventory.sort_values("avg_daily_demand", ascending=False).head(12).sort_values("avg_daily_demand")
+            fig = px.bar(
+                chart_data,
+                x="avg_daily_demand",
+                y="product_id",
+                orientation="h",
+                color="demand_signal",
+                template=PLOTLY_TEMPLATE,
+            )
+            fig.update_layout(xaxis_title="Average daily units sold", yaxis_title="Product")
+            st.plotly_chart(style_chart(fig, height=390), use_container_width=True)
+            display = inventory.rename(columns={
+                "product_id": "Product",
+                "units_sold": "Units sold",
+                "active_days": "Selling days",
+                "days_in_window": "Calendar days",
+                "avg_daily_demand": "Avg daily demand",
+                "recent_14d_avg_daily": "Recent 14d avg/day",
+                "prior_14d_avg_daily": "Prior 14d avg/day",
+                "demand_change_pct": "Demand change (%)",
+                "daily_demand_cv": "Demand variability (CV)",
+                "demand_signal": "Demand signal",
+                "stock_on_hand": "Stock on hand",
+                "lead_time_days": "Lead time (days)",
+                "days_of_cover": "Days of cover",
+                "reorder_point_units": "Lead-time demand units",
+                "replenishment_status": "Replenishment status",
+            })
+            st.dataframe(display, use_container_width=True, hide_index=True)
+            st.download_button(
+                "↓  Export inventory demand signals",
+                inventory.to_csv(index=False).encode("utf-8"),
+                "mokooli_inventory_demand_signals.csv",
+                "text/csv",
+            )
+            if not {"stock_on_hand", "lead_time_days"}.issubset(filtered.columns):
+                st.info(
+                    "Replenishment is not assessed. Add both stock_on_hand and lead_time_days columns "
+                    "to each product's order-line records; sales history alone cannot reveal current stock."
+                )
+            else:
+                review_count = int(inventory["replenishment_status"].eq("Review replenishment").sum())
+                st.metric("Products at / below lead-time demand", f"{review_count:,}")
+            st.caption(
+                "Demand signals are descriptive, not forecasts. Recent momentum compares the latest 14 calendar days "
+                "with the preceding 14 days; average demand uses the full selected date span. "
+                "The simple lead-time demand threshold excludes safety stock, open purchase orders, seasonality, "
+                "minimum order quantities and supplier constraints."
+            )
+    except ValueError as exc:
+        st.error(f"Inventory intelligence could not be calculated: {exc}")
 
 with data_tab:
     section_heading("Data quality & transaction explorer", "Review the validated dataset used by every metric and recommendation.")
