@@ -1,6 +1,7 @@
 """Descriptive product and customer profitability analytics."""
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 
@@ -28,6 +29,8 @@ def build_profitability(order_lines: pd.DataFrame) -> dict[str, pd.DataFrame]:
         df[column] = pd.to_numeric(df[column], errors="coerce")
     if df[["quantity", "unit_price", "unit_cost"]].isna().any().any():
         raise ValueError("Profitability requires valid numeric quantity, unit_price and unit_cost.")
+    if not np.isfinite(df[["quantity", "unit_price", "unit_cost"]].to_numpy(dtype=float)).all():
+        raise ValueError("Profitability requires finite quantity, unit_price and unit_cost values.")
     if not (df["quantity"] > 0).all():
         raise ValueError("Profitability requires quantity greater than zero.")
     if (df[["unit_price", "unit_cost"]] < 0).any().any():
