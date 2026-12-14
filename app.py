@@ -20,6 +20,7 @@ import streamlit as st
 
 from mokooli.uploaded_analytics import build_cohort_retention, build_rfm
 from mokooli.customer_actions import build_customer_action_plan
+from mokooli.profitability import build_profitability
 from mokooli.uploaded_insights import build_uploaded_insights
 from mokooli.filters import filter_order_lines
 from mokooli.database_health import check_database_health
@@ -93,6 +94,7 @@ def demo_data() -> pd.DataFrame:
             "product_id": [f"P{int(x):03d}" for x in rng.integers(1, 120, n)],
             "quantity": rng.integers(1, 5, n),
             "unit_price": np.round(rng.lognormal(3.2, 0.75, n), 2),
+            "unit_cost": np.round(rng.lognormal(2.7, 0.65, n), 2),
             "category": rng.choice(["Electronics", "Home", "Beauty", "Sports", "Fashion"], n),
             "country": rng.choice(["Germany", "France", "Netherlands", "Austria"], n),
         }
@@ -102,13 +104,13 @@ def demo_data() -> pd.DataFrame:
 def sample_csv() -> bytes:
     sample = pd.DataFrame(
         [
-            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-01", 2, 19.90, "Home", "DE"],
-            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-02", 1, 9.50, "Beauty", "DE"],
-            ["ORD-1002", "2026-11-03", "CUS-02", "SKU-01", 1, 19.90, "Home", "FR"],
+            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-01", 2, 19.90, 11.00, "Home", "DE"],
+            ["ORD-1001", "2026-11-01", "CUS-01", "SKU-02", 1, 9.50, 4.50, "Beauty", "DE"],
+            ["ORD-1002", "2026-11-03", "CUS-02", "SKU-01", 1, 19.90, 11.00, "Home", "FR"],
         ],
         columns=[
             "order_id", "order_date", "customer_id", "product_id",
-            "quantity", "unit_price", "category", "country",
+            "quantity", "unit_price", "unit_cost", "category", "country",
         ],
     )
     return sample.to_csv(index=False).encode("utf-8")
@@ -131,6 +133,8 @@ def validate_orders(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     df["order_date"] = pd.to_datetime(df["order_date"], errors="coerce", utc=True)
     for col in ("quantity", "unit_price"):
         df[col] = pd.to_numeric(df[col], errors="coerce")
+    if "unit_cost" in df.columns:
+        df["unit_cost"] = pd.to_numeric(df["unit_cost"], errors="coerce")
 
     if df["order_date"].isna().any():
         errors.append("Invalid or empty order_date values found.")
@@ -142,6 +146,10 @@ def validate_orders(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
         errors.append("quantity must be greater than zero.")
     if (df["unit_price"].dropna() < 0).any():
         errors.append("unit_price cannot be negative.")
+    if "unit_cost" in df.columns and df["unit_cost"].isna().any():
+        errors.append("unit_cost contains non-numeric or empty values; remove the column or provide valid costs.")
+    if "unit_cost" in df.columns and (df["unit_cost"].dropna() < 0).any():
+        errors.append("unit_cost cannot be negative.")
 
     if errors:
         return df, errors
@@ -322,7 +330,7 @@ with st.sidebar:
     st.markdown('<div class="eyebrow">DATA CONTRACT</div>', unsafe_allow_html=True)
     st.caption("Required fields")
     st.code("order_id · order_date\ncustomer_id · product_id\nquantity · unit_price", language=None)
-    st.caption("One row per order line. Repeated order IDs are expected.")
+    st.caption("One row per order line. Repeated order IDs are expected. Optional: unit_cost for gross-profit analysis.")
     st.markdown(
         f'<div class="footer-note">{"PILOT BUILD · SINGLE-USER MODE<br/>No login, tenant separation or persistent storage is enabled." if oidc_config is None else "OIDC IDENTITY VERIFIED<br/>Workspace membership and tenant data access are not yet enabled."}</div>',
         unsafe_allow_html=True,
@@ -593,6 +601,60 @@ with customers_tab:
         "mokooli_customer_action_worklist.csv",
         "text/csv",
     )
+
+    section_heading("Profitability intelligence", "Compare gross profit by product and customer when unit-cost data is supplied.")
+    if "unit_cost" not in filtered.columns:
+        st.info("Profitability is unavailable for this upload because unit_cost was not provided. Add unit_cost per order line to the CSV template to unlock gross-profit analysis.")
+    else:
+        try:
+            profitability = build_profitability(filtered)
+            product_profit = profitability["products"]
+            customer_profit = profitability["customers"]
+            total_sales = float(product_profit["revenue"].sum())
+            total_profit = float(product_profit["gross_profit"].sum())
+            gross_margin = total_profit / total_sales * 100 if total_sales else 0.0
+            p1, p2, p3 = st.columns(3)
+            p1.metric("Gross profit*", money(total_profit, currency))
+            p2.metric("Gross margin*", f"{gross_margin:.1f}%")
+            p3.metric("Products with cost data", f"{len(product_profit):,}")
+            left_profit, right_profit = st.columns(2)
+            with left_profit:
+                section_heading("Product gross profit", "Highest gross-profit contributors in the selected dataset.")
+                top_products = product_profit.head(10).sort_values("gross_profit")
+                fig = px.bar(top_products, x="gross_profit", y="product_id", orientation="h", template=PLOTLY_TEMPLATE)
+                fig.update_traces(marker_color="#55bfae")
+                fig.update_layout(xaxis_title=f"Gross profit ({currency})", yaxis_title="Product")
+                st.plotly_chart(style_chart(fig, height=340), use_container_width=True)
+            with right_profit:
+                section_heading("Customer gross profit", "Historical gross profit attributed to each customer.")
+                st.dataframe(
+                    customer_profit.head(20).rename(columns={
+                        "customer_id": "Customer ID",
+                        "revenue": f"Revenue ({currency})",
+                        "estimated_cost": f"Estimated cost ({currency})",
+                        "gross_profit": f"Gross profit ({currency})",
+                        "units_sold": "Units sold",
+                        "orders": "Orders",
+                        "gross_margin_pct": "Gross margin (%)",
+                    }),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            st.download_button(
+                "↓  Export product profitability",
+                product_profit.to_csv(index=False).encode("utf-8"),
+                "mokooli_product_profitability.csv",
+                "text/csv",
+            )
+            st.download_button(
+                "↓  Export customer profitability",
+                customer_profit.to_csv(index=False).encode("utf-8"),
+                "mokooli_customer_profitability.csv",
+                "text/csv",
+            )
+            st.caption("*Gross profit here is revenue minus supplied unit_cost × quantity. It excludes overhead, shipping, tax, discounts, returns and other unprovided adjustments; it is not accounting net profit.")
+        except ValueError as exc:
+            st.error(f"Profitability data could not be calculated: {exc}")
 
 with data_tab:
     section_heading("Data quality & transaction explorer", "Review the validated dataset used by every metric and recommendation.")
