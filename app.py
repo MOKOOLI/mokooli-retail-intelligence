@@ -148,6 +148,8 @@ def validate_orders(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
         errors.append("unit_price cannot be negative.")
     if "unit_cost" in df.columns and df["unit_cost"].isna().any():
         errors.append("unit_cost contains non-numeric or empty values; remove the column or provide valid costs.")
+    if "unit_cost" in df.columns and not np.isfinite(df["unit_cost"].dropna().to_numpy(dtype=float)).all():
+        errors.append("unit_cost must contain finite values.")
     if "unit_cost" in df.columns and (df["unit_cost"].dropna() < 0).any():
         errors.append("unit_cost cannot be negative.")
 
