@@ -140,6 +140,3 @@ Python, NumPy, pandas, DuckDB, Apache Parquet, scikit-learn, matplotlib, seaborn
 
 **MOKOOLI** | Data Analytics · Machine Learning · Python · Big Data
 
-## Project collaboration
-
-- **Project partner & collaborator:** [fatemengh79@gmail.com](mailto:fatemengh79@gmail.com)
